@@ -1,0 +1,22 @@
+services:
+  stock-api-service:
+    environment:
+      NODE_ENV: development
+      SWAGGER_ENABLED: "true"
+    volumes:
+      - ./apps/stock-api-service/src:/app/src:ro
+
+  auth-service:
+    environment:
+      NODE_ENV: development
+      SWAGGER_ENABLED: "true"
+    volumes:
+      - ./apps/auth-service/src:/app/src:ro
+
+  crawler-service:
+    environment:
+      LOG_LEVEL: DEBUG
+
+  nginx:
+    profiles:
+      - production

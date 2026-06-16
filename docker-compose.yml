@@ -1,0 +1,222 @@
+version: '3.9'
+
+networks:
+  taiwan-stock:
+    driver: bridge
+
+volumes:
+  timescaledb_data:
+  members_db_data:
+  redis_data:
+
+services:
+
+  # ── TimescaleDB（stocks DB）──
+  timescaledb:
+    image: timescale/timescaledb:latest-pg15
+    container_name: ts_timescaledb
+    environment:
+      POSTGRES_DB: stocks_db
+      POSTGRES_USER: stocks_user
+      POSTGRES_PASSWORD: ${STOCKS_DB_PASSWORD:-stocks_pass}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --locale=en_US.UTF-8"
+    volumes:
+      - timescaledb_data:/var/lib/postgresql/data
+      - ./db/stocks/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    ports:
+      - "${TIMESCALEDB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stocks_user -d stocks_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - taiwan-stock
+
+  # ── PostgreSQL（members DB）──
+  postgres-members:
+    image: postgres:15-alpine
+    container_name: ts_postgres_members
+    environment:
+      POSTGRES_DB: members_db
+      POSTGRES_USER: members_user
+      POSTGRES_PASSWORD: ${MEMBERS_DB_PASSWORD:-members_pass}
+    volumes:
+      - members_db_data:/var/lib/postgresql/data
+      - ./db/members/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    ports:
+      - "${MEMBERS_DB_PORT:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U members_user -d members_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+    networks:
+      - taiwan-stock
+
+  # ── Redis ──
+  redis:
+    image: redis:7-alpine
+    container_name: ts_redis
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --save 60 1000
+    volumes:
+      - redis_data:/data
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+    networks:
+      - taiwan-stock
+
+  # ── Crawler Service ──
+  crawler-service:
+    build:
+      context: ./crawler-service
+      dockerfile: Dockerfile
+    container_name: ts_crawler
+    environment:
+      DATABASE_URL: postgresql+asyncpg://stocks_user:${STOCKS_DB_PASSWORD:-stocks_pass}@timescaledb:5432/stocks_db
+      REDIS_URL: redis://redis:6379
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      RETRY_COUNT: ${CRAWLER_RETRY_COUNT:-3}
+      REQUEST_DELAY_MIN: ${REQUEST_DELAY_MIN:-1.0}
+      REQUEST_DELAY_MAX: ${REQUEST_DELAY_MAX:-3.0}
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - taiwan-stock
+
+  # ── Stock API Service ──
+  stock-api-service:
+    build:
+      context: .
+      dockerfile: apps/stock-api-service/Dockerfile
+    container_name: ts_stock_api
+    environment:
+      DATABASE_URL: postgresql://stocks_user:${STOCKS_DB_PASSWORD:-stocks_pass}@timescaledb:5432/stocks_db
+      REDIS_URL: redis://redis:6379
+      PORT: 3002
+      NODE_ENV: ${NODE_ENV:-production}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+    ports:
+      - "3002:3002"
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - taiwan-stock
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3002/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ── Auth Service ──
+  auth-service:
+    build:
+      context: .
+      dockerfile: apps/auth-service/Dockerfile
+    container_name: ts_auth
+    environment:
+      DATABASE_URL: postgresql://members_user:${MEMBERS_DB_PASSWORD:-members_pass}@postgres-members:5432/members_db
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_DAYS: ${JWT_REFRESH_EXPIRES_DAYS:-7}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL}
+      FRONTEND_URL: ${FRONTEND_URL}
+      PORT: 3001
+      NODE_ENV: ${NODE_ENV:-production}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres-members:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - taiwan-stock
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  # ── Frontend Web ──
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_STOCK_API_URL: ${VITE_STOCK_API_URL:-/api/stock}
+        VITE_AUTH_API_URL: ${VITE_AUTH_API_URL:-/api/auth}
+    container_name: ts_web
+    ports:
+      - "3000:80"
+    depends_on:
+      - stock-api-service
+      - auth-service
+    restart: unless-stopped
+    networks:
+      - taiwan-stock
+
+  # ── Admin ──
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    container_name: ts_admin
+    ports:
+      - "3003:80"
+    restart: unless-stopped
+    networks:
+      - taiwan-stock
+
+  # ── Nginx（Reverse Proxy）──
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: ts_nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./.docker/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./.docker/nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./.docker/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - web
+      - admin
+      - stock-api-service
+      - auth-service
+    restart: unless-stopped
+    networks:
+      - taiwan-stock
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
