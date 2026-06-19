@@ -1,0 +1,43 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Noto Sans TC', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-gray-50 text-gray-800;
+  }
+
+  * {
+    @apply box-border;
+  }
+
+  ::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full bg-gray-300;
+  }
+}
+
+@layer utilities {
+  .text-up { color: #E84747; }
+  .text-down { color: #1FA99E; }
+  .bg-up { background-color: #E84747; }
+  .bg-down { background-color: #1FA99E; }
+  .bg-up-soft { background-color: rgba(232, 71, 71, 0.12); }
+  .bg-down-soft { background-color: rgba(31, 169, 158, 0.12); }
+  .border-up { border-color: #E84747; }
+  .border-down { border-color: #1FA99E; }
+}
