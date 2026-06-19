@@ -1,0 +1,99 @@
+import type { Market } from './api.types'
+
+export interface Stock {
+  id: string
+  name: string
+  market: Market
+  sector: string | null
+  isActive: boolean
+}
+
+export interface StockLatestQuote extends Stock {
+  latestQuote: DailyQuote | null
+}
+
+export interface DailyQuote {
+  date: string
+  open: number
+  high: number
+  low: number
+  close: number
+  volume: number
+  changePct: number | null
+}
+
+export interface Institutional {
+  date: string
+  foreignNet: number
+  trustNet: number
+  dealerNet: number
+  totalNet: number
+}
+
+export interface InstitutionalRankingItem {
+  stockId: string
+  stockName: string
+  market: string
+  buyAmount: number
+  sellAmount: number
+  netAmount: number
+}
+
+export interface ContinuousItem {
+  stockId: string
+  stockName: string
+  continuousDays: number
+  totalNet: number
+  latestClose: number
+}
+
+export interface Margin {
+  date: string
+  marginBalance: number
+  marginChange: number
+  shortBalance: number
+  shortChange: number
+  ratio: number | null
+}
+
+export interface MarginRankingItem {
+  stockId: string
+  stockName: string
+  market: string
+  marginBalance: number
+  marginChange: number
+  marginChangeRate: number
+  latestClose: number
+}
+
+export interface HighRatioItem {
+  stockId: string
+  stockName: string
+  market: string
+  marginBalance: number
+  shortBalance: number
+  ratio: number
+  latestClose: number
+}
+
+export interface StockSearchItem {
+  id: string
+  name: string
+  market: string
+  sector: string | null
+}
+
+export interface QuoteParams {
+  interval?: 'daily' | 'weekly' | 'monthly'
+  from?: string
+  to?: string
+  limit?: number
+}
+
+export interface InstitutionalParams {
+  days?: number
+}
+
+export interface MarginParams {
+  days?: number
+}

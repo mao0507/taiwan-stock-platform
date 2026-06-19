@@ -1,0 +1,5 @@
+{
+  "extends": "@taiwan-stock/tsconfig/vue",
+  "include": ["src/**/*"],
+  "exclude": ["node_modules"]
+}

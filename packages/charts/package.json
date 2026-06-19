@@ -1,0 +1,21 @@
+{
+  "name": "@taiwan-stock/charts",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lightweight-charts": "^4.2.0",
+    "echarts": "^5.5.0",
+    "vue": "^3.4.0",
+    "@taiwan-stock/types": "workspace:*"
+  },
+  "devDependencies": {
+    "@taiwan-stock/tsconfig": "workspace:*",
+    "typescript": "^5.4.0"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "@taiwan-stock/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "axios": "^1.7.0",
+    "@taiwan-stock/types": "workspace:*",
+    "@taiwan-stock/zod-schemas": "workspace:*"
+  },
+  "devDependencies": {
+    "@taiwan-stock/tsconfig": "workspace:*",
+    "typescript": "^5.4.0"
+  }
+}
