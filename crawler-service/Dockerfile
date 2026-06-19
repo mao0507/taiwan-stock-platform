@@ -15,7 +15,7 @@ RUN uv sync --frozen --no-dev
 
 COPY . .
 
-RUN useradd -m -u 1000 crawler
+RUN useradd -m -u 1000 crawler && mkdir -p /app/logs && chown -R crawler:crawler /app
 USER crawler
 
-CMD ["uv", "run", "python", "main.py"]
+CMD ["uv", "run", "--no-sync", "python", "main.py"]

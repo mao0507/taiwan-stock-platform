@@ -19,7 +19,7 @@ dependencies = [
   # 日誌
   "loguru>=0.7",
   # Redis
-  "redis[asyncio]>=5.0",
+  "redis>=5.0",
   # 重試機制
   "tenacity>=8.0",
   # RSS 解析

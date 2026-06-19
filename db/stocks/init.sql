@@ -129,7 +129,7 @@ CREATE TABLE IF NOT EXISTS margin_trading (
   short_balance  BIGINT      NOT NULL,
   short_change   BIGINT      NOT NULL,
   short_limit    BIGINT      NOT NULL,
-  offset         BIGINT,
+  "offset"       BIGINT,
   PRIMARY KEY (date, stock_id)
 );
 
@@ -165,7 +165,7 @@ CREATE INDEX IF NOT EXISTS idx_sector_date
 
 -- ── news 表（新聞）──
 CREATE TABLE IF NOT EXISTS news (
-  id                UUID              PRIMARY KEY DEFAULT gen_random_uuid(),
+  id                UUID              NOT NULL DEFAULT gen_random_uuid(),
   title             VARCHAR(500)      NOT NULL,
   summary           TEXT,
   source            news_source_enum  NOT NULL,
@@ -174,7 +174,8 @@ CREATE TABLE IF NOT EXISTS news (
   crawled_at        TIMESTAMPTZ       NOT NULL DEFAULT NOW(),
   category          news_category_enum NOT NULL,
   is_mops_permanent BOOLEAN           NOT NULL DEFAULT FALSE,
-  CONSTRAINT uq_news_url UNIQUE (url)
+  PRIMARY KEY (id, published_at),
+  CONSTRAINT uq_news_url UNIQUE (url, published_at)
 );
 
 SELECT create_hypertable(
@@ -196,7 +197,7 @@ SELECT add_retention_policy(
 
 -- ── news_stock_relations 表（新聞與股票關聯）──
 CREATE TABLE IF NOT EXISTS news_stock_relations (
-  news_id  UUID        NOT NULL REFERENCES news(id) ON DELETE CASCADE,
+  news_id  UUID        NOT NULL,
   stock_id VARCHAR(10) NOT NULL,
   PRIMARY KEY (news_id, stock_id)
 );

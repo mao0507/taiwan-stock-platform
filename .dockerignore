@@ -1,0 +1,10 @@
+node_modules
+**/node_modules
+.git
+**/dist
+**/.turbo
+.venv
+**/__pycache__
+**/*.tsbuildinfo
+.env
+.env.*
