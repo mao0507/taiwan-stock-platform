@@ -3,8 +3,8 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useWatchlistStore } from '@/stores/watchlist.store'
-import { getStockDetail, getStockNews } from '@taiwan-stock/api-client'
-import type { WatchlistItem, Stock, NewsItem } from '@taiwan-stock/types'
+import { stockApi } from '@taiwan-stock/api-client'
+import type { WatchlistItem, StockLatestQuote, NewsItem } from '@taiwan-stock/types'
 import {
   StockPriceTag, AppButton, AppModal, AppInput,
   LoadingSkeleton, EmptyState, NewsCard,
@@ -14,7 +14,7 @@ const router = useRouter()
 const watchlistStore = useWatchlistStore()
 const { watchlist, isLoading } = storeToRefs(watchlistStore)
 
-const quotesMap = ref<Record<string, Stock>>({})
+const quotesMap = ref<Record<string, StockLatestQuote>>({})
 const newsMap = ref<Record<string, NewsItem | null>>({})
 const loadingQuotes = ref(false)
 
@@ -37,8 +37,8 @@ async function loadQuotesAndNews(): Promise<void> {
     await Promise.allSettled(
       watchlist.value.map(async (item) => {
         const [stock, news] = await Promise.allSettled([
-          getStockDetail(item.stockId),
-          getStockNews(item.stockId, { limit: 1 }),
+          stockApi.getStockDetail(item.stockId),
+          stockApi.getStockNews(item.stockId, { limit: 1 }),
         ])
         if (stock.status === 'fulfilled') {
           quotesMap.value = { ...quotesMap.value, [item.stockId]: stock.value }
@@ -99,12 +99,21 @@ function goToStock(id: string): void {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">自選股</h1>
+      <h1 class="text-xl font-bold text-gray-900">
+        自選股
+      </h1>
       <span class="text-sm text-gray-400">{{ watchlist.length }} 支追蹤中</span>
     </div>
 
-    <div v-if="isLoading" class="space-y-3">
-      <LoadingSkeleton v-for="i in 4" :key="i" type="card" />
+    <div
+      v-if="isLoading"
+      class="space-y-3"
+    >
+      <LoadingSkeleton
+        v-for="i in 4"
+        :key="i"
+        type="card"
+      />
     </div>
 
     <EmptyState
@@ -114,13 +123,20 @@ function goToStock(id: string): void {
       icon="star"
     >
       <template #action>
-        <AppButton variant="outline" size="sm" @click="void router.push('/')">
+        <AppButton
+          variant="outline"
+          size="sm"
+          @click="void router.push('/')"
+        >
           前往探索
         </AppButton>
       </template>
     </EmptyState>
 
-    <div v-else class="space-y-4">
+    <div
+      v-else
+      class="space-y-4"
+    >
       <div
         v-for="item in watchlist"
         :key="item.stockId"
@@ -136,7 +152,11 @@ function goToStock(id: string): void {
           </div>
 
           <div class="text-right">
-            <LoadingSkeleton v-if="loadingQuotes && !quotesMap[item.stockId]" type="text" :rows="1" />
+            <LoadingSkeleton
+              v-if="loadingQuotes && !quotesMap[item.stockId]"
+              type="text"
+              :rows="1"
+            />
             <StockPriceTag
               v-else-if="quotesMap[item.stockId]?.latestQuote"
               :price="quotesMap[item.stockId]!.latestQuote!.close"
@@ -150,24 +170,43 @@ function goToStock(id: string): void {
               class="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
               title="編輯備註"
               @click="openEdit(item)"
-            >✏️</button>
+            >
+              ✏️
+            </button>
             <button
               class="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500"
               title="移除"
               @click="removeTarget = item.stockId"
-            >🗑️</button>
+            >
+              🗑️
+            </button>
           </div>
         </div>
 
-        <div v-if="item.note" class="border-b border-gray-50 px-4 py-2">
+        <div
+          v-if="item.note"
+          class="border-b border-gray-50 px-4 py-2"
+        >
           <span class="text-xs text-gray-400">備註：</span>
           <span class="text-xs text-gray-600">{{ item.note }}</span>
         </div>
 
         <div class="px-2">
-          <LoadingSkeleton v-if="loadingQuotes && !(item.stockId in newsMap)" type="list" :rows="1" />
-          <NewsCard v-else-if="newsMap[item.stockId]" :news="newsMap[item.stockId]!" />
-          <p v-else class="px-2 py-3 text-xs text-gray-300">暫無相關新聞</p>
+          <LoadingSkeleton
+            v-if="loadingQuotes && !(item.stockId in newsMap)"
+            type="list"
+            :rows="1"
+          />
+          <NewsCard
+            v-else-if="newsMap[item.stockId]"
+            :news="newsMap[item.stockId]!"
+          />
+          <p
+            v-else
+            class="px-2 py-3 text-xs text-gray-300"
+          >
+            暫無相關新聞
+          </p>
         </div>
       </div>
     </div>
@@ -185,8 +224,17 @@ function goToStock(id: string): void {
       </p>
       <template #footer>
         <div class="flex justify-end gap-2">
-          <AppButton variant="ghost" @click="removeTarget = null">取消</AppButton>
-          <AppButton variant="destructive" :loading="removeLoading" @click="confirmRemove">
+          <AppButton
+            variant="ghost"
+            @click="removeTarget = null"
+          >
+            取消
+          </AppButton>
+          <AppButton
+            variant="destructive"
+            :loading="removeLoading"
+            @click="confirmRemove"
+          >
             確認移除
           </AppButton>
         </div>
@@ -201,13 +249,29 @@ function goToStock(id: string): void {
       @close="editTarget = null"
     >
       <div class="space-y-3">
-        <p class="text-xs text-gray-400">{{ editTarget?.stockId }} 的備註（最多 200 字）</p>
-        <AppInput v-model="editNote" placeholder="輸入備註，例：長期持有" :label="''" />
+        <p class="text-xs text-gray-400">
+          {{ editTarget?.stockId }} 的備註（最多 200 字）
+        </p>
+        <AppInput
+          v-model="editNote"
+          placeholder="輸入備註，例：長期持有"
+          :label="''"
+        />
       </div>
       <template #footer>
         <div class="flex justify-end gap-2">
-          <AppButton variant="ghost" @click="editTarget = null">取消</AppButton>
-          <AppButton :loading="editLoading" @click="saveNote">儲存</AppButton>
+          <AppButton
+            variant="ghost"
+            @click="editTarget = null"
+          >
+            取消
+          </AppButton>
+          <AppButton
+            :loading="editLoading"
+            @click="saveNote"
+          >
+            儲存
+          </AppButton>
         </div>
       </template>
     </AppModal>

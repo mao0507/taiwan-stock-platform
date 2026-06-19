@@ -3,7 +3,7 @@ import { ref, reactive } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.store'
 import { loginSchema } from '@taiwan-stock/zod-schemas'
-import { getGoogleAuthUrl } from '@taiwan-stock/api-client'
+import { authApi } from '@taiwan-stock/api-client'
 import { AppInput, AppButton, GoogleLoginButton } from '@taiwan-stock/ui'
 
 const router = useRouter()
@@ -45,28 +45,40 @@ async function onSubmit(): Promise<void> {
 
 function onGoogleLogin(): void {
   googleLoading.value = true
-  window.location.href = getGoogleAuthUrl()
+  window.location.href = authApi.getGoogleAuthUrl()
 }
 </script>
 
 <template>
   <div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-    <h2 class="mb-1 text-lg font-bold text-gray-900">歡迎回來</h2>
-    <p class="mb-5 text-sm text-gray-400">登入以使用自選股與個人化功能</p>
+    <h2 class="mb-1 text-lg font-bold text-gray-900">
+      歡迎回來
+    </h2>
+    <p class="mb-5 text-sm text-gray-400">
+      登入以使用自選股與個人化功能
+    </p>
 
     <div class="mb-5 flex overflow-hidden rounded-lg border border-gray-200">
       <span class="flex-1 bg-up py-2 text-center text-sm font-semibold text-white">登入</span>
       <router-link
         to="/register"
         class="flex-1 py-2 text-center text-sm font-medium text-gray-500 hover:bg-gray-50"
-      >註冊</router-link>
+      >
+        註冊
+      </router-link>
     </div>
 
-    <div v-if="serverError" class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+    <div
+      v-if="serverError"
+      class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600"
+    >
       {{ serverError }}
     </div>
 
-    <form class="space-y-4" @submit.prevent="onSubmit">
+    <form
+      class="space-y-4"
+      @submit.prevent="onSubmit"
+    >
       <AppInput
         v-model="form.email"
         label="電子郵件"
@@ -81,7 +93,11 @@ function onGoogleLogin(): void {
         placeholder="請輸入密碼"
         :error="errors['password']"
       />
-      <AppButton type="submit" :loading="isLoading" class="w-full">
+      <AppButton
+        type="submit"
+        :loading="isLoading"
+        class="w-full"
+      >
         登入
       </AppButton>
     </form>
@@ -95,6 +111,10 @@ function onGoogleLogin(): void {
       </div>
     </div>
 
-    <GoogleLoginButton :loading="googleLoading" :full-width="true" @click="onGoogleLogin" />
+    <GoogleLoginButton
+      :loading="googleLoading"
+      :full-width="true"
+      @click="onGoogleLogin"
+    />
   </div>
 </template>

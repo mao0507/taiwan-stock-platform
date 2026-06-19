@@ -63,11 +63,15 @@ function daysBehind(latest: string | null, expected: string): number {
       <button
         class="rounded-lg border border-white/10 bg-gray-900 px-3 py-1.5 text-xs text-gray-400 hover:text-white"
         @click="void fetchHealth()"
-      >↻ 重新檢查</button>
+      >
+        ↻ 重新檢查
+      </button>
     </div>
 
     <section>
-      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">資料表健康狀態</h2>
+      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">
+        資料表健康狀態
+      </h2>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div
           v-for="t in tableHealth"
@@ -87,7 +91,10 @@ function daysBehind(latest: string | null, expected: string): number {
                 {{ t.latestDate ?? '無資料' }}
               </span>
             </div>
-            <div v-if="!t.isHealthy && t.latestDate" class="mt-0.5 font-mono text-xs text-red-400">
+            <div
+              v-if="!t.isHealthy && t.latestDate"
+              class="mt-0.5 font-mono text-xs text-red-400"
+            >
               落後 {{ daysBehind(t.latestDate, t.expectedDate) }} 天
             </div>
           </div>
@@ -98,17 +105,33 @@ function daysBehind(latest: string | null, expected: string): number {
     <section>
       <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">
         缺漏交易日
-        <span v-if="missingDays.length" class="ml-2 rounded-full bg-red-900/50 px-2 py-0.5 text-xs text-red-400">
+        <span
+          v-if="missingDays.length"
+          class="ml-2 rounded-full bg-red-900/50 px-2 py-0.5 text-xs text-red-400"
+        >
           {{ missingDays.length }} 天
         </span>
       </h2>
       <div class="rounded-xl border border-white/10 bg-gray-900 p-4">
-        <div v-if="isLoading" class="text-sm text-gray-500">檢查中…</div>
-        <div v-else-if="missingDays.length === 0" class="text-sm text-green-400">
+        <div
+          v-if="isLoading"
+          class="text-sm text-gray-500"
+        >
+          檢查中…
+        </div>
+        <div
+          v-else-if="missingDays.length === 0"
+          class="text-sm text-green-400"
+        >
           ✓ 近 30 個交易日資料完整
         </div>
-        <div v-else class="space-y-1">
-          <p class="mb-2 text-xs text-gray-500">以下交易日缺少 daily_quotes 資料：</p>
+        <div
+          v-else
+          class="space-y-1"
+        >
+          <p class="mb-2 text-xs text-gray-500">
+            以下交易日缺少 daily_quotes 資料：
+          </p>
           <div class="flex flex-wrap gap-2">
             <span
               v-for="d in missingDays"

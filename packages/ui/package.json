@@ -6,7 +6,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "type-check": "tsc --noEmit"
+    "type-check": "vue-tsc --noEmit"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.0",
@@ -14,12 +14,16 @@
     "lucide-vue-next": "^0.378.0",
     "radix-vue": "^1.9.0",
     "tailwind-merge": "^2.3.0",
-    "vue": "^3.4.0"
+    "vue": "^3.4.0",
+    "@taiwan-stock/types": "workspace:*",
+    "@taiwan-stock/api-client": "workspace:*"
   },
   "devDependencies": {
     "@taiwan-stock/tailwind-config": "workspace:*",
     "@taiwan-stock/tsconfig": "workspace:*",
     "tailwindcss": "^3.4.0",
-    "typescript": "^5.4.0"
+    "typescript": "^5.4.0",
+    "vite": "^5.2.0",
+    "vue-tsc": "^2.0.0"
   }
 }

@@ -42,13 +42,21 @@ onMounted(async () => {
 <template>
   <div class="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
     <template v-if="error">
-      <div class="text-4xl">❌</div>
-      <p class="text-sm font-medium text-red-600">{{ error }}</p>
-      <p class="text-xs text-gray-400">3 秒後自動導向登入頁…</p>
+      <div class="text-4xl">
+        ❌
+      </div>
+      <p class="text-sm font-medium text-red-600">
+        {{ error }}
+      </p>
+      <p class="text-xs text-gray-400">
+        3 秒後自動導向登入頁…
+      </p>
     </template>
     <template v-else>
       <div class="h-8 w-8 animate-spin rounded-full border-4 border-up/20 border-t-up" />
-      <p class="text-sm text-gray-500">登入中，請稍候…</p>
+      <p class="text-sm text-gray-500">
+        登入中，請稍候…
+      </p>
     </template>
   </div>
 </template>

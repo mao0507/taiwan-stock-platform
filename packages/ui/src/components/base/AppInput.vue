@@ -6,7 +6,7 @@ interface Props {
   modelValue?: string | number
   label?: string
   placeholder?: string
-  error?: string
+  error?: string | undefined
   disabled?: boolean
   type?: string
   class?: string

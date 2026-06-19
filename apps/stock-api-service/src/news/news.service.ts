@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { NewsEntity, NewsSource, NewsCategory } from '@/common/database/entities/news.entity';
+import { NewsEntity, NewsSource } from '@/common/database/entities/news.entity';
 import { NewsStockRelationEntity } from '@/common/database/entities/news-stock-relation.entity';
 import { NewsLatestQueryDto, MopsQueryDto } from './dto/news-query.dto';
 import { NewsItemDto, PaginatedNewsResponseDto } from './dto/news-item.dto';

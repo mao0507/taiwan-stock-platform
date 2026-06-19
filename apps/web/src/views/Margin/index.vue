@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { getMarginRanking, getHighRatioStocks } from '@taiwan-stock/api-client'
+import { stockApi } from '@taiwan-stock/api-client'
 import type { MarginRankingItem, HighRatioItem, Market } from '@taiwan-stock/types'
 import {
   DataTable, AppSelect, LoadingSkeleton, EmptyState,
@@ -58,7 +58,7 @@ function addRank<T>(data: T[]): (T & { rank: number })[] {
 async function loadRanking(): Promise<void> {
   rankingLoading.value = true
   try {
-    rankingData.value = await getMarginRanking({
+    rankingData.value = await stockApi.getMarginRanking({
       order: rankingOrder.value,
       market: market.value,
       limit: 30,
@@ -73,7 +73,7 @@ async function loadRanking(): Promise<void> {
 async function loadHighRatio(): Promise<void> {
   highRatioLoading.value = true
   try {
-    highRatioData.value = await getHighRatioStocks({
+    highRatioData.value = await stockApi.getHighRatioStocks({
       threshold: ratioThreshold.value,
       market: market.value,
       limit: 30,
@@ -101,30 +101,46 @@ function fmtChange(v: number): string {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">融資融券</h1>
+      <h1 class="text-xl font-bold text-gray-900">
+        融資融券
+      </h1>
     </div>
 
     <div class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-      <AppSelect v-model="market" :options="marketOptions" class="w-36" />
+      <AppSelect
+        v-model="market"
+        :options="marketOptions"
+        class="w-36"
+      />
     </div>
 
     <!-- 融資增減排行 -->
     <div class="rounded-xl border border-gray-100 bg-white shadow-sm">
       <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-gray-700">融資增減排行（前 30）</h2>
+        <h2 class="text-sm font-semibold text-gray-700">
+          融資增減排行（前 30）
+        </h2>
         <div class="flex rounded-lg border border-gray-200 overflow-hidden">
           <button
             :class="['px-3 py-1.5 text-xs font-medium', rankingOrder === 'increase' ? 'bg-up text-white' : 'bg-white text-gray-500']"
             @click="rankingOrder = 'increase'"
-          >增加最多</button>
+          >
+            增加最多
+          </button>
           <button
             :class="['px-3 py-1.5 text-xs font-medium', rankingOrder === 'decrease' ? 'bg-down text-white' : 'bg-white text-gray-500']"
             @click="rankingOrder = 'decrease'"
-          >減少最多</button>
+          >
+            減少最多
+          </button>
         </div>
       </div>
       <div class="p-2">
-        <LoadingSkeleton v-if="rankingLoading" type="table" :rows="10" />
+        <LoadingSkeleton
+          v-if="rankingLoading"
+          type="table"
+          :rows="10"
+        />
         <DataTable
           v-else
           :columns="rankingColumns"
@@ -162,15 +178,25 @@ function fmtChange(v: number): string {
     <!-- 高券資比篩選 -->
     <div class="rounded-xl border border-gray-100 bg-white shadow-sm">
       <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-gray-700">高券資比篩選</h2>
+        <h2 class="text-sm font-semibold text-gray-700">
+          高券資比篩選
+        </h2>
         <div class="flex items-center gap-2">
           <span class="text-xs text-gray-500">券資比下限</span>
-          <AppSelect v-model="ratioThreshold" :options="thresholdOptions" class="w-24" />
+          <AppSelect
+            v-model="ratioThreshold"
+            :options="thresholdOptions"
+            class="w-24"
+          />
           <span class="text-xs text-gray-400">共 <strong class="text-gray-700">{{ highRatioData.length }}</strong> 支</span>
         </div>
       </div>
       <div class="p-2">
-        <LoadingSkeleton v-if="highRatioLoading" type="table" :rows="8" />
+        <LoadingSkeleton
+          v-if="highRatioLoading"
+          type="table"
+          :rows="8"
+        />
         <EmptyState
           v-else-if="!highRatioLoading && highRatioData.length === 0"
           :title="`目前無券資比 ≥ ${ratioThreshold}% 的股票`"

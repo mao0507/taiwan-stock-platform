@@ -1,4 +1,4 @@
-import { Entity, Column, PrimaryColumn, Index } from 'typeorm';
+import { Entity, PrimaryColumn, Index } from 'typeorm';
 
 @Entity('news_stock_relations')
 export class NewsStockRelationEntity {

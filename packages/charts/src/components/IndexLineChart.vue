@@ -91,11 +91,13 @@ function buildOption(): ECOption {
           symbolSize: 36,
           data: [
             {
+              name: 'max',
               coord: [maxIdx, maxVal],
               itemStyle: { color: STOCK_COLORS.up },
               label: { formatter: () => maxVal.toFixed(0) },
             },
             {
+              name: 'min',
               coord: [minIdx, minVal],
               itemStyle: { color: STOCK_COLORS.down },
               label: { formatter: () => minVal.toFixed(0) },

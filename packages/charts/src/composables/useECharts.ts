@@ -1,4 +1,4 @@
-import { ref, onMounted, onUnmounted, type Ref } from 'vue'
+import { ref, shallowRef, onMounted, onUnmounted, type Ref, type ShallowRef } from 'vue'
 import * as echarts from 'echarts/core'
 import {
   BarChart, LineChart, CandlestickChart, HeatmapChart, TreemapChart,
@@ -19,9 +19,11 @@ echarts.use([
   CanvasRenderer,
 ])
 
+type EChartsInstance = ReturnType<typeof echarts.init>
+
 interface UseEChartsReturn {
   chartContainer: Ref<HTMLElement | null>
-  chartInstance: Ref<echarts.ECharts | null>
+  chartInstance: ShallowRef<EChartsInstance | null>
   setOption: (option: ECOption, notMerge?: boolean) => void
   resize: () => void
   isReady: Ref<boolean>
@@ -29,7 +31,7 @@ interface UseEChartsReturn {
 
 export function useECharts(): UseEChartsReturn {
   const chartContainer = ref<HTMLElement | null>(null)
-  const chartInstance = ref<echarts.ECharts | null>(null)
+  const chartInstance = shallowRef<EChartsInstance | null>(null)
   const isReady = ref(false)
   let resizeObserver: ResizeObserver | null = null
 

@@ -19,7 +19,7 @@ setupTokenStore({
   getRefreshToken: () => authStore.refreshToken,
   setTokens: (access, refresh) => authStore.setTokens(access, refresh),
   clearTokens: () => authStore.clearTokens(),
-  redirectToLogin: () => router.push('/login'),
+  redirectToLogin: () => { void router.push('/login') },
 })
 
 setupInterceptors(stockApiClient)

@@ -38,8 +38,8 @@ async function loadNews(reset = false): Promise<void> {
     const params = {
       page: page.value,
       limit: props.pageSize,
-      source: props.source,
-      category: props.category,
+      ...(props.source ? { source: props.source } : {}),
+      ...(props.category ? { category: props.category } : {}),
     }
 
     const res = props.stockId

@@ -45,8 +45,8 @@ export const useAdminStore = defineStore('admin', () => {
   async function fetchTodayLogs(): Promise<void> {
     isLoading.value = true
     try {
-      const { data } = await axios.get('/api/admin/crawler-logs/today')
-      todayLogs.value = data as CrawlerLog[]
+      const { data } = await axios.get<CrawlerLog[]>('/api/admin/crawler-logs/today')
+      todayLogs.value = data
     } catch {
       todayLogs.value = []
     } finally {

@@ -3,7 +3,7 @@ import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.store'
 import { registerSchema } from '@taiwan-stock/zod-schemas'
-import { getGoogleAuthUrl } from '@taiwan-stock/api-client'
+import { authApi } from '@taiwan-stock/api-client'
 import { AppInput, AppButton, GoogleLoginButton } from '@taiwan-stock/ui'
 
 const router = useRouter()
@@ -52,33 +52,74 @@ async function onSubmit(): Promise<void> {
 
 function onGoogleLogin(): void {
   googleLoading.value = true
-  window.location.href = getGoogleAuthUrl()
+  window.location.href = authApi.getGoogleAuthUrl()
 }
 </script>
 
 <template>
   <div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-    <h2 class="mb-1 text-lg font-bold text-gray-900">建立帳號</h2>
-    <p class="mb-5 text-sm text-gray-400">免費使用自選股與個人化功能</p>
+    <h2 class="mb-1 text-lg font-bold text-gray-900">
+      建立帳號
+    </h2>
+    <p class="mb-5 text-sm text-gray-400">
+      免費使用自選股與個人化功能
+    </p>
 
     <div class="mb-5 flex overflow-hidden rounded-lg border border-gray-200">
       <router-link
         to="/login"
         class="flex-1 py-2 text-center text-sm font-medium text-gray-500 hover:bg-gray-50"
-      >登入</router-link>
+      >
+        登入
+      </router-link>
       <span class="flex-1 bg-up py-2 text-center text-sm font-semibold text-white">註冊</span>
     </div>
 
-    <div v-if="serverError" class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+    <div
+      v-if="serverError"
+      class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600"
+    >
       {{ serverError }}
     </div>
 
-    <form class="space-y-4" @submit.prevent="onSubmit">
-      <AppInput v-model="form.nickname" label="暱稱" placeholder="請輸入您的暱稱" :error="errors['nickname']" />
-      <AppInput v-model="form.email" label="電子郵件" type="email" placeholder="your@email.com" :error="errors['email']" />
-      <AppInput v-model="form.password" label="密碼" type="password" placeholder="至少 8 字元，含大小寫與數字" :error="errors['password']" />
-      <AppInput v-model="form.confirmPassword" label="確認密碼" type="password" placeholder="再次輸入密碼" :error="errors['confirmPassword']" />
-      <AppButton type="submit" :loading="isLoading" class="w-full">建立帳號</AppButton>
+    <form
+      class="space-y-4"
+      @submit.prevent="onSubmit"
+    >
+      <AppInput
+        v-model="form.nickname"
+        label="暱稱"
+        placeholder="請輸入您的暱稱"
+        :error="errors['nickname']"
+      />
+      <AppInput
+        v-model="form.email"
+        label="電子郵件"
+        type="email"
+        placeholder="your@email.com"
+        :error="errors['email']"
+      />
+      <AppInput
+        v-model="form.password"
+        label="密碼"
+        type="password"
+        placeholder="至少 8 字元，含大小寫與數字"
+        :error="errors['password']"
+      />
+      <AppInput
+        v-model="form.confirmPassword"
+        label="確認密碼"
+        type="password"
+        placeholder="再次輸入密碼"
+        :error="errors['confirmPassword']"
+      />
+      <AppButton
+        type="submit"
+        :loading="isLoading"
+        class="w-full"
+      >
+        建立帳號
+      </AppButton>
     </form>
 
     <div class="relative my-5">
@@ -90,6 +131,10 @@ function onGoogleLogin(): void {
       </div>
     </div>
 
-    <GoogleLoginButton :loading="googleLoading" :full-width="true" @click="onGoogleLogin" />
+    <GoogleLoginButton
+      :loading="googleLoading"
+      :full-width="true"
+      @click="onGoogleLogin"
+    />
   </div>
 </template>

@@ -1,5 +1,8 @@
 {
   "extends": "@taiwan-stock/tsconfig/base",
+  "compilerOptions": {
+    "types": ["vite/client"]
+  },
   "include": ["src/**/*"],
   "exclude": ["node_modules"]
 }

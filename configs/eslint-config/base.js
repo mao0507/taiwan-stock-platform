@@ -7,7 +7,7 @@ module.exports = {
     'plugin:@typescript-eslint/recommended-type-checked',
   ],
   rules: {
-    '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+    '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     '@typescript-eslint/no-explicit-any': 'warn',
     '@typescript-eslint/consistent-type-imports': 'error',
     'no-console': ['warn', { allow: ['warn', 'error'] }],

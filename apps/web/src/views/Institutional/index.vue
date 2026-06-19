@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import {
-  getInstitutionalRanking, getInstitutionalContinuous,
-} from '@taiwan-stock/api-client'
+import { stockApi } from '@taiwan-stock/api-client'
 import type { InstitutionalRankingItem, ContinuousItem, Market } from '@taiwan-stock/types'
 import {
   DataTable, TrendBadge, AppSelect, LoadingSkeleton, EmptyState,
@@ -73,7 +71,7 @@ const rankedData = computed(() =>
 async function loadRanking(): Promise<void> {
   rankingLoading.value = true
   try {
-    rankingData.value = await getInstitutionalRanking({
+    rankingData.value = await stockApi.getInstitutionalRanking({
       market: market.value,
       type: instType.value,
       order: orderType.value,
@@ -89,7 +87,7 @@ async function loadRanking(): Promise<void> {
 async function loadContinuous(): Promise<void> {
   continuousLoading.value = true
   try {
-    continuousData.value = await getInstitutionalContinuous({
+    continuousData.value = await stockApi.getInstitutionalContinuous({
       days: continuousDays.value,
       direction: continuousDirection.value,
       type: continuousType.value,
@@ -115,22 +113,36 @@ function goToStock(id: string): void {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">法人動向</h1>
+      <h1 class="text-xl font-bold text-gray-900">
+        法人動向
+      </h1>
     </div>
 
     <!-- 篩選列 -->
     <div class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-      <AppSelect v-model="market" :options="marketOptions" class="w-36" />
-      <AppSelect v-model="instType" :options="instTypeOptions" class="w-36" />
+      <AppSelect
+        v-model="market"
+        :options="marketOptions"
+        class="w-36"
+      />
+      <AppSelect
+        v-model="instType"
+        :options="instTypeOptions"
+        class="w-36"
+      />
       <div class="flex rounded-lg border border-gray-200 overflow-hidden">
         <button
           :class="['px-4 py-2 text-sm font-medium', orderType === 'buy' ? 'bg-up text-white' : 'bg-white text-gray-500 hover:bg-gray-50']"
           @click="orderType = 'buy'"
-        >買超排行</button>
+        >
+          買超排行
+        </button>
         <button
           :class="['px-4 py-2 text-sm font-medium', orderType === 'sell' ? 'bg-down text-white' : 'bg-white text-gray-500 hover:bg-gray-50']"
           @click="orderType = 'sell'"
-        >賣超排行</button>
+        >
+          賣超排行
+        </button>
       </div>
     </div>
 
@@ -142,7 +154,11 @@ function goToStock(id: string): void {
         </h2>
       </div>
       <div class="p-2">
-        <LoadingSkeleton v-if="rankingLoading" type="table" :rows="10" />
+        <LoadingSkeleton
+          v-if="rankingLoading"
+          type="table"
+          :rows="10"
+        />
         <DataTable
           v-else
           :columns="rankingColumns"
@@ -177,7 +193,9 @@ function goToStock(id: string): void {
     <!-- 連買/連賣篩選 -->
     <div class="rounded-xl border border-gray-100 bg-white shadow-sm">
       <div class="border-b border-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-gray-700">連買／連賣篩選</h2>
+        <h2 class="text-sm font-semibold text-gray-700">
+          連買／連賣篩選
+        </h2>
       </div>
       <div class="p-4">
         <div class="mb-4 flex flex-wrap items-center gap-3">
@@ -185,20 +203,36 @@ function goToStock(id: string): void {
             <button
               :class="['px-4 py-2 text-sm font-medium', continuousDirection === 'buy' ? 'bg-up text-white' : 'bg-white text-gray-500']"
               @click="continuousDirection = 'buy'"
-            >連買</button>
+            >
+              連買
+            </button>
             <button
               :class="['px-4 py-2 text-sm font-medium', continuousDirection === 'sell' ? 'bg-down text-white' : 'bg-white text-gray-500']"
               @click="continuousDirection = 'sell'"
-            >連賣</button>
+            >
+              連賣
+            </button>
           </div>
-          <AppSelect v-model="continuousDays" :options="daysOptions" class="w-24" />
-          <AppSelect v-model="continuousType" :options="instTypeOptions" class="w-32" />
+          <AppSelect
+            v-model="continuousDays"
+            :options="daysOptions"
+            class="w-24"
+          />
+          <AppSelect
+            v-model="continuousType"
+            :options="instTypeOptions"
+            class="w-32"
+          />
           <span class="text-sm text-gray-500">
             共 <strong class="text-gray-900">{{ continuousData.length }}</strong> 支
           </span>
         </div>
 
-        <LoadingSkeleton v-if="continuousLoading" type="table" :rows="5" />
+        <LoadingSkeleton
+          v-if="continuousLoading"
+          type="table"
+          :rows="5"
+        />
         <EmptyState
           v-else-if="!continuousLoading && continuousData.length === 0"
           :title="`目前無連${continuousDirection === 'buy' ? '買' : '賣'} ${continuousDays} 日以上的股票`"

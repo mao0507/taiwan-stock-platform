@@ -15,8 +15,15 @@ const navItems = [
   <div class="flex min-h-screen bg-gray-950 text-white">
     <aside class="w-52 flex-shrink-0 border-r border-white/10 bg-gray-900">
       <div class="border-b border-white/10 px-5 py-4">
-        <div class="font-mono text-sm font-bold" style="color:#E84747">台股盤後站</div>
-        <div class="text-xs text-gray-500">Admin Panel</div>
+        <div
+          class="font-mono text-sm font-bold"
+          style="color:#E84747"
+        >
+          台股盤後站
+        </div>
+        <div class="text-xs text-gray-500">
+          Admin Panel
+        </div>
       </div>
 
       <nav class="p-3 space-y-1">

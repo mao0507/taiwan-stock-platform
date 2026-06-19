@@ -104,24 +104,35 @@ const tabs: { key: TabKey; label: string }[] = [
     <div v-if="isLoading && !currentStock">
       <LoadingSkeleton type="card" />
     </div>
-    <div v-else-if="currentStock" class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+    <div
+      v-else-if="currentStock"
+      class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm"
+    >
       <div class="flex items-start justify-between gap-4">
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-xl font-bold text-gray-900">{{ currentStock.name }}</h1>
+            <h1 class="text-xl font-bold text-gray-900">
+              {{ currentStock.name }}
+            </h1>
             <span class="font-mono text-sm text-gray-400">{{ currentStock.id }}</span>
             <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
               {{ currentStock.market }}
             </span>
           </div>
-          <div v-if="currentStock.latestQuote" class="mt-2">
+          <div
+            v-if="currentStock.latestQuote"
+            class="mt-2"
+          >
             <StockPriceTag
               :price="currentStock.latestQuote.close"
               :change-pct="currentStock.latestQuote.changePct"
               size="lg"
             />
           </div>
-          <div v-if="currentStock.latestQuote" class="mt-1.5 flex gap-3 text-xs text-gray-400">
+          <div
+            v-if="currentStock.latestQuote"
+            class="mt-1.5 flex gap-3 text-xs text-gray-400"
+          >
             <span>開 <span class="font-mono text-gray-700">{{ currentStock.latestQuote.open.toFixed(2) }}</span></span>
             <span>高 <span class="font-mono text-up">{{ currentStock.latestQuote.high.toFixed(2) }}</span></span>
             <span>低 <span class="font-mono text-down">{{ currentStock.latestQuote.low.toFixed(2) }}</span></span>
@@ -160,8 +171,14 @@ const tabs: { key: TabKey; label: string }[] = [
 
       <div class="p-4">
         <!-- Tab: 技術分析 -->
-        <div v-if="activeTab === 'technical'" class="space-y-3">
-          <LoadingSkeleton v-if="isLoading && !quoteData.length" type="chart" />
+        <div
+          v-if="activeTab === 'technical'"
+          class="space-y-3"
+        >
+          <LoadingSkeleton
+            v-if="isLoading && !quoteData.length"
+            type="chart"
+          />
           <template v-else>
             <KLineChart
               :data="quoteData"
@@ -169,13 +186,22 @@ const tabs: { key: TabKey; label: string }[] = [
               :height="300"
               @interval-change="onIntervalChange"
             />
-            <VolumeChart :data="quoteData" :height="80" />
+            <VolumeChart
+              :data="quoteData"
+              :height="80"
+            />
           </template>
         </div>
 
         <!-- Tab: 法人動向 -->
-        <div v-else-if="activeTab === 'institutional'" class="space-y-4">
-          <LoadingSkeleton v-if="isLoading && !institutionalData.length" type="chart" />
+        <div
+          v-else-if="activeTab === 'institutional'"
+          class="space-y-4"
+        >
+          <LoadingSkeleton
+            v-if="isLoading && !institutionalData.length"
+            type="chart"
+          />
           <template v-else>
             <InstitutionalChart
               :data="institutionalData"
@@ -190,22 +216,34 @@ const tabs: { key: TabKey; label: string }[] = [
               empty-text="無法人資料"
             >
               <template #cell-foreignNet="{ value }">
-                <span :class="(value as number) >= 0 ? 'text-up' : 'text-down'" class="font-mono text-xs">
+                <span
+                  :class="(value as number) >= 0 ? 'text-up' : 'text-down'"
+                  class="font-mono text-xs"
+                >
                   {{ fmtNet(value as number) }}
                 </span>
               </template>
               <template #cell-trustNet="{ value }">
-                <span :class="(value as number) >= 0 ? 'text-up' : 'text-down'" class="font-mono text-xs">
+                <span
+                  :class="(value as number) >= 0 ? 'text-up' : 'text-down'"
+                  class="font-mono text-xs"
+                >
                   {{ fmtNet(value as number) }}
                 </span>
               </template>
               <template #cell-dealerNet="{ value }">
-                <span :class="(value as number) >= 0 ? 'text-up' : 'text-down'" class="font-mono text-xs">
+                <span
+                  :class="(value as number) >= 0 ? 'text-up' : 'text-down'"
+                  class="font-mono text-xs"
+                >
                   {{ fmtNet(value as number) }}
                 </span>
               </template>
               <template #cell-totalNet="{ value }">
-                <span :class="(value as number) >= 0 ? 'text-up font-semibold' : 'text-down font-semibold'" class="font-mono text-xs">
+                <span
+                  :class="(value as number) >= 0 ? 'text-up font-semibold' : 'text-down font-semibold'"
+                  class="font-mono text-xs"
+                >
                   {{ fmtNet(value as number) }}
                 </span>
               </template>
@@ -214,10 +252,19 @@ const tabs: { key: TabKey; label: string }[] = [
         </div>
 
         <!-- Tab: 融資融券 -->
-        <div v-else-if="activeTab === 'margin'" class="space-y-4">
-          <LoadingSkeleton v-if="isLoading && !marginData.length" type="chart" />
+        <div
+          v-else-if="activeTab === 'margin'"
+          class="space-y-4"
+        >
+          <LoadingSkeleton
+            v-if="isLoading && !marginData.length"
+            type="chart"
+          />
           <template v-else>
-            <MarginChart :data="marginData" :height="220" />
+            <MarginChart
+              :data="marginData"
+              :height="220"
+            />
             <DataTable
               :columns="marginColumns"
               :data="marginData"
@@ -225,12 +272,18 @@ const tabs: { key: TabKey; label: string }[] = [
               empty-text="無融資融券資料"
             >
               <template #cell-marginChange="{ value }">
-                <span :class="(value as number) >= 0 ? 'text-up' : 'text-down'" class="font-mono text-xs">
+                <span
+                  :class="(value as number) >= 0 ? 'text-up' : 'text-down'"
+                  class="font-mono text-xs"
+                >
                   {{ (value as number) >= 0 ? '+' : '' }}{{ (value as number).toLocaleString() }}
                 </span>
               </template>
               <template #cell-shortChange="{ value }">
-                <span :class="(value as number) >= 0 ? 'text-down' : 'text-up'" class="font-mono text-xs">
+                <span
+                  :class="(value as number) >= 0 ? 'text-down' : 'text-up'"
+                  class="font-mono text-xs"
+                >
                   {{ (value as number) >= 0 ? '+' : '' }}{{ (value as number).toLocaleString() }}
                 </span>
               </template>
@@ -250,7 +303,10 @@ const tabs: { key: TabKey; label: string }[] = [
 
         <!-- Tab: 重大訊息 -->
         <div v-else-if="activeTab === 'mops'">
-          <NewsFeed :stock-id="stockId" category="major_announcement" />
+          <NewsFeed
+            :stock-id="stockId"
+            category="major_announcement"
+          />
         </div>
       </div>
     </div>

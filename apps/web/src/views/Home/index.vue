@@ -51,7 +51,9 @@ function fmtValue(v: number): string {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">大盤總覽</h1>
+      <h1 class="text-xl font-bold text-gray-900">
+        大盤總覽
+      </h1>
       <span class="text-xs text-gray-400">每日 14:35 更新</span>
     </div>
 
@@ -59,9 +61,14 @@ function fmtValue(v: number): string {
     <div v-if="isLoading && !overview">
       <LoadingSkeleton type="card" />
     </div>
-    <div v-else-if="overview" class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <div
+      v-else-if="overview"
+      class="grid grid-cols-2 gap-3 sm:grid-cols-4"
+    >
       <div class="col-span-2 rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:col-span-1">
-        <div class="text-xs font-medium uppercase tracking-wide text-gray-400">加權指數</div>
+        <div class="text-xs font-medium uppercase tracking-wide text-gray-400">
+          加權指數
+        </div>
         <div class="mt-1 font-mono text-2xl font-bold text-gray-900">
           {{ overview.taiexClose.toLocaleString() }}
         </div>
@@ -75,40 +82,62 @@ function fmtValue(v: number): string {
       </div>
 
       <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-        <div class="text-xs font-medium uppercase tracking-wide text-gray-400">成交值</div>
+        <div class="text-xs font-medium uppercase tracking-wide text-gray-400">
+          成交值
+        </div>
         <div class="mt-1 font-mono text-xl font-bold text-gray-900">
           {{ fmtValue(overview.totalValue) }}
         </div>
       </div>
 
       <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-        <div class="text-xs font-medium uppercase tracking-wide text-gray-400">上漲</div>
+        <div class="text-xs font-medium uppercase tracking-wide text-gray-400">
+          上漲
+        </div>
         <div class="mt-1 font-mono text-xl font-bold text-up">
           {{ overview.upCount.toLocaleString() }}
         </div>
-        <div class="mt-0.5 text-xs text-gray-400">漲停 {{ overview.limitUpCount }}</div>
+        <div class="mt-0.5 text-xs text-gray-400">
+          漲停 {{ overview.limitUpCount }}
+        </div>
       </div>
 
       <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-        <div class="text-xs font-medium uppercase tracking-wide text-gray-400">下跌</div>
+        <div class="text-xs font-medium uppercase tracking-wide text-gray-400">
+          下跌
+        </div>
         <div class="mt-1 font-mono text-xl font-bold text-down">
           {{ overview.downCount.toLocaleString() }}
         </div>
-        <div class="mt-0.5 text-xs text-gray-400">跌停 {{ overview.limitDownCount }}</div>
+        <div class="mt-0.5 text-xs text-gray-400">
+          跌停 {{ overview.limitDownCount }}
+        </div>
       </div>
     </div>
 
     <!-- 漲跌家數視覺化長條 -->
-    <div v-if="upDownStats" class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+    <div
+      v-if="upDownStats"
+      class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm"
+    >
       <div class="mb-2 flex items-center justify-between text-xs text-gray-500">
         <span class="font-semibold text-up">▲ {{ overview?.upCount }}</span>
         <span class="text-gray-400">平盤 {{ overview?.flatCount }}</span>
         <span class="font-semibold text-down">▼ {{ overview?.downCount }}</span>
       </div>
       <div class="flex h-3 w-full overflow-hidden rounded-full">
-        <div :style="{ width: `${upDownStats.upPct}%` }" class="bg-up" />
-        <div :style="{ width: `${upDownStats.flatPct}%` }" class="bg-gray-200" />
-        <div :style="{ width: `${upDownStats.downPct}%` }" class="bg-down" />
+        <div
+          :style="{ width: `${upDownStats.upPct}%` }"
+          class="bg-up"
+        />
+        <div
+          :style="{ width: `${upDownStats.flatPct}%` }"
+          class="bg-gray-200"
+        />
+        <div
+          :style="{ width: `${upDownStats.downPct}%` }"
+          class="bg-down"
+        />
       </div>
     </div>
 
@@ -117,8 +146,13 @@ function fmtValue(v: number): string {
       <!-- 左側：走勢圖 + 熱力圖 -->
       <div class="space-y-6 lg:col-span-2">
         <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-          <h2 class="mb-3 text-sm font-semibold text-gray-700">加權指數走勢</h2>
-          <LoadingSkeleton v-if="isLoading && !historyData.length" type="chart" />
+          <h2 class="mb-3 text-sm font-semibold text-gray-700">
+            加權指數走勢
+          </h2>
+          <LoadingSkeleton
+            v-if="isLoading && !historyData.length"
+            type="chart"
+          />
           <IndexLineChart
             v-else
             :data="historyData"
@@ -129,16 +163,27 @@ function fmtValue(v: number): string {
         </div>
 
         <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-          <h2 class="mb-3 text-sm font-semibold text-gray-700">類股漲跌熱力圖</h2>
-          <LoadingSkeleton v-if="isLoading && !heatmapData.length" type="chart" />
-          <HeatmapChart v-else :data="heatmapData" :height="220" />
+          <h2 class="mb-3 text-sm font-semibold text-gray-700">
+            類股漲跌熱力圖
+          </h2>
+          <LoadingSkeleton
+            v-if="isLoading && !heatmapData.length"
+            type="chart"
+          />
+          <HeatmapChart
+            v-else
+            :data="heatmapData"
+            :height="220"
+          />
         </div>
       </div>
 
       <!-- 右側：最新市場新聞 -->
       <div class="rounded-xl border border-gray-100 bg-white shadow-sm">
         <div class="border-b border-gray-100 px-4 py-3">
-          <h2 class="text-sm font-semibold text-gray-700">市場最新消息</h2>
+          <h2 class="text-sm font-semibold text-gray-700">
+            市場最新消息
+          </h2>
         </div>
         <div class="max-h-[520px] overflow-y-auto">
           <NewsFeed />

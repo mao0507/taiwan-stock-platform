@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'
-import { screenStocks } from '@taiwan-stock/api-client'
+import { stockApi } from '@taiwan-stock/api-client'
 import { screenerFilterSchema } from '@taiwan-stock/zod-schemas'
 import type { ScreenerResult, Market } from '@taiwan-stock/types'
 import {
@@ -81,7 +81,7 @@ async function onSubmit(): Promise<void> {
   isLoading.value = true
   hasSearched.value = true
   try {
-    const res = await screenStocks(result.data)
+    const res = await stockApi.screenStocks(result.data)
     results.value = res.items
     total.value = res.total
   } catch (e) {
@@ -132,6 +132,10 @@ function exportCsv(): void {
   URL.revokeObjectURL(url)
 }
 
+function toChangePct(v: unknown): number | null {
+  return v as number | null
+}
+
 function fmtAmt(v: number | null): string {
   if (v == null) return '—'
   const abs = Math.abs(v)
@@ -144,26 +148,52 @@ function fmtAmt(v: number | null): string {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">選股篩選器</h1>
+      <h1 class="text-xl font-bold text-gray-900">
+        選股篩選器
+      </h1>
     </div>
 
     <div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
       <div class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div>
-          <p class="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-400">股價範圍（元）</p>
+          <p class="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-400">
+            股價範圍（元）
+          </p>
           <div class="flex items-center gap-2">
-            <AppInput v-model="filter.priceMin" placeholder="最低" type="number" :error="errors['priceMin']" />
+            <AppInput
+              v-model="filter.priceMin"
+              placeholder="最低"
+              type="number"
+              :error="errors['priceMin']"
+            />
             <span class="text-gray-300">~</span>
-            <AppInput v-model="filter.priceMax" placeholder="最高" type="number" :error="errors['priceMax']" />
+            <AppInput
+              v-model="filter.priceMax"
+              placeholder="最高"
+              type="number"
+              :error="errors['priceMax']"
+            />
           </div>
         </div>
 
         <div>
-          <p class="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-400">漲跌幅（%）</p>
+          <p class="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-400">
+            漲跌幅（%）
+          </p>
           <div class="flex items-center gap-2">
-            <AppInput v-model="filter.changeMin" placeholder="-10" type="number" :error="errors['changeMin']" />
+            <AppInput
+              v-model="filter.changeMin"
+              placeholder="-10"
+              type="number"
+              :error="errors['changeMin']"
+            />
             <span class="text-gray-300">~</span>
-            <AppInput v-model="filter.changeMax" placeholder="+10" type="number" :error="errors['changeMax']" />
+            <AppInput
+              v-model="filter.changeMax"
+              placeholder="+10"
+              type="number"
+              :error="errors['changeMax']"
+            />
           </div>
         </div>
 
@@ -191,24 +221,42 @@ function fmtAmt(v: number | null): string {
           :error="errors['trustNetMin']"
         />
 
-        <AppSelect v-model="filter.market" :options="marketOptions" label="市場別" />
+        <AppSelect
+          v-model="filter.market"
+          :options="marketOptions"
+          label="市場別"
+        />
       </div>
 
       <div class="flex items-center gap-3">
-        <AppButton :loading="isLoading" type="button" @click="onSubmit">
+        <AppButton
+          :loading="isLoading"
+          type="button"
+          @click="onSubmit"
+        >
           🔍 開始篩選
         </AppButton>
-        <AppButton variant="ghost" type="button" @click="onReset">
+        <AppButton
+          variant="ghost"
+          type="button"
+          @click="onReset"
+        >
           清除條件
         </AppButton>
       </div>
     </div>
 
-    <div v-if="hasSearched" class="rounded-xl border border-gray-100 bg-white shadow-sm">
+    <div
+      v-if="hasSearched"
+      class="rounded-xl border border-gray-100 bg-white shadow-sm"
+    >
       <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
         <span class="text-sm text-gray-500">
           找到 <strong class="text-gray-900">{{ total }}</strong> 支符合條件
-          <span v-if="total >= 200" class="ml-1 text-xs text-amber-500">（顯示前 200 筆）</span>
+          <span
+            v-if="total >= 200"
+            class="ml-1 text-xs text-amber-500"
+          >（顯示前 200 筆）</span>
         </span>
         <AppButton
           v-if="results.length > 0"
@@ -220,7 +268,11 @@ function fmtAmt(v: number | null): string {
         </AppButton>
       </div>
       <div class="p-2">
-        <LoadingSkeleton v-if="isLoading" type="table" :rows="10" />
+        <LoadingSkeleton
+          v-if="isLoading"
+          type="table"
+          :rows="10"
+        />
         <EmptyState
           v-else-if="results.length === 0"
           title="無符合條件的股票"
@@ -241,7 +293,7 @@ function fmtAmt(v: number | null): string {
             <span class="font-mono text-sm">{{ (value as number).toFixed(2) }}</span>
           </template>
           <template #cell-changePct="{ value }">
-            <ChangePercent :value="value as number | null" />
+            <ChangePercent :value="toChangePct(value)" />
           </template>
           <template #cell-volume="{ value }">
             <span class="font-mono text-xs">{{ (value as number).toLocaleString() }}</span>
@@ -251,7 +303,10 @@ function fmtAmt(v: number | null): string {
               v-if="value != null"
               :class="['font-mono text-xs', (value as number) >= 0 ? 'text-up' : 'text-down']"
             >{{ fmtAmt(value as number) }}</span>
-            <span v-else class="text-gray-300">—</span>
+            <span
+              v-else
+              class="text-gray-300"
+            >—</span>
           </template>
         </DataTable>
       </div>

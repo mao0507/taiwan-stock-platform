@@ -5,7 +5,9 @@
         <h1 class="text-2xl font-bold text-gray-900">
           台<span class="text-up">股</span>盤後資料站
         </h1>
-        <p class="mt-1 text-sm text-gray-400">每日盤後自動更新</p>
+        <p class="mt-1 text-sm text-gray-400">
+          每日盤後自動更新
+        </p>
       </div>
       <RouterView />
     </div>

@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { login as apiLogin, register as apiRegister, logout as apiLogout, getMe, refresh } from '@taiwan-stock/api-client'
+import { authApi } from '@taiwan-stock/api-client'
 import type { User, LoginForm, RegisterForm } from '@taiwan-stock/types'
 
 const ACCESS_TOKEN_KEY = 'tw_stock_access'
@@ -32,7 +32,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(form: LoginForm): Promise<void> {
     isLoading.value = true
     try {
-      const res = await apiLogin(form.email, form.password)
+      const res = await authApi.login(form.email, form.password)
       setTokens(res.access_token, res.refresh_token)
       user.value = res.user
     } finally {
@@ -43,7 +43,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function register(form: RegisterForm): Promise<void> {
     isLoading.value = true
     try {
-      const res = await apiRegister(form.email, form.password, form.nickname)
+      const res = await authApi.register(form.email, form.password, form.nickname)
       setTokens(res.access_token, res.refresh_token)
       user.value = res.user
     } finally {
@@ -54,7 +54,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function logout(): Promise<void> {
     if (refreshToken.value) {
       try {
-        await apiLogout(refreshToken.value)
+        await authApi.logout(refreshToken.value)
       } catch { /* 靜默失敗 */ }
     }
     clearTokens()
@@ -63,7 +63,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function fetchMe(): Promise<void> {
     if (!accessToken.value) return
     try {
-      user.value = await getMe()
+      user.value = await authApi.getMe()
     } catch {
       clearTokens()
     }

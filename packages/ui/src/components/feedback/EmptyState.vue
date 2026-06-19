@@ -21,7 +21,7 @@ const icons = {
 
 <template>
   <div class="flex flex-col items-center justify-center gap-3 py-16 text-center">
-    <div class="text-4xl">{{ icons[icon] }}</div>
+    <div class="text-4xl">{{ icons[icon ?? 'chart'] }}</div>
     <div>
       <p class="text-sm font-medium text-gray-600">{{ title }}</p>
       <p v-if="description" class="mt-1 text-xs text-gray-400">{{ description }}</p>

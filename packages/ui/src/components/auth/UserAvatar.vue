@@ -23,7 +23,7 @@ const initials = computed(() => props.nickname.slice(0, 2))
   <div
     :class="[
       'flex flex-shrink-0 items-center justify-center rounded-full',
-      sizeClass[size],
+      sizeClass[size ?? 'md'],
       avatarUrl ? 'overflow-hidden' : 'bg-blue-50 font-semibold text-blue-600',
     ]"
   >

@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useAuthStore } from '@/stores/auth.store'
-import { searchStocks } from '@taiwan-stock/api-client'
+import { stockApi } from '@taiwan-stock/api-client'
 import type { StockSearchItem } from '@taiwan-stock/types'
 import { UserAvatar } from '@taiwan-stock/ui'
 
@@ -16,14 +16,18 @@ const searchResults = ref<StockSearchItem[]>([])
 const showDropdown = ref(false)
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 
-async function onSearch(q: string): Promise<void> {
+function onSearch(q: string): void {
   searchQuery.value = q
   if (debounceTimer) clearTimeout(debounceTimer)
   if (!q.trim()) { searchResults.value = []; showDropdown.value = false; return }
   debounceTimer = setTimeout(async () => {
-    searchResults.value = await searchStocks(q)
+    searchResults.value = await stockApi.searchStocks(q)
     showDropdown.value = searchResults.value.length > 0
   }, 300)
+}
+
+function onSearchBlur(): void {
+  setTimeout(() => { showDropdown.value = false }, 150)
 }
 
 function goToStock(id: string): void {
@@ -44,7 +48,10 @@ const navItems = [
 <template>
   <div class="flex min-h-screen bg-gray-50">
     <aside class="fixed inset-y-0 left-0 z-30 w-16 flex flex-col items-center border-r border-gray-100 bg-white py-4 gap-2 md:w-20">
-      <router-link to="/" class="mb-4 text-center">
+      <router-link
+        to="/"
+        class="mb-4 text-center"
+      >
         <span class="block text-lg font-bold text-up">台</span>
         <span class="block text-lg font-bold text-gray-800">股</span>
       </router-link>
@@ -65,10 +72,21 @@ const navItems = [
       </nav>
 
       <div class="mt-auto">
-        <router-link v-if="isLoggedIn && user" to="/watchlist">
-          <UserAvatar :avatar-url="user.avatarUrl" :nickname="user.nickname" size="sm" />
+        <router-link
+          v-if="isLoggedIn && user"
+          to="/watchlist"
+        >
+          <UserAvatar
+            :avatar-url="user.avatarUrl"
+            :nickname="user.nickname"
+            size="sm"
+          />
         </router-link>
-        <router-link v-else to="/login" class="text-xs text-gray-400 hover:text-up">
+        <router-link
+          v-else
+          to="/login"
+          class="text-xs text-gray-400 hover:text-up"
+        >
           登入
         </router-link>
       </div>
@@ -82,7 +100,7 @@ const navItems = [
             placeholder="搜尋股票代號或名稱…"
             class="w-full h-9 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm outline-none focus:border-up focus:ring-2 focus:ring-up/20"
             @input="onSearch(($event.target as HTMLInputElement).value)"
-            @blur="setTimeout(() => { showDropdown = false }, 150)"
+            @blur="onSearchBlur"
             @focus="showDropdown = searchResults.length > 0"
           >
           <div

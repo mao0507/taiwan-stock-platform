@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
-import { getMarketOverview, getMarketHeatmap, getMarketHistory } from '@taiwan-stock/api-client'
+import { stockApi } from '@taiwan-stock/api-client'
 import type { MarketOverview, SectorHeatmapItem, MarketHistoryItem } from '@taiwan-stock/types'
 
 type Period = '1M' | '3M' | '6M' | '1Y'
@@ -18,7 +18,7 @@ export const useMarketStore = defineStore('market', () => {
 
   async function fetchOverview(): Promise<void> {
     try {
-      overview.value = await getMarketOverview()
+      overview.value = await stockApi.getMarketOverview()
     } catch (e) {
       error.value = '無法載入大盤資料'
       console.warn('[MarketStore] fetchOverview failed', e)
@@ -27,7 +27,7 @@ export const useMarketStore = defineStore('market', () => {
 
   async function fetchHeatmap(): Promise<void> {
     try {
-      const res = await getMarketHeatmap()
+      const res = await stockApi.getMarketHeatmap()
       heatmapData.value = res.sectors
     } catch (e) {
       console.warn('[MarketStore] fetchHeatmap failed', e)
@@ -38,7 +38,7 @@ export const useMarketStore = defineStore('market', () => {
     isLoading.value = true
     error.value = null
     try {
-      historyData.value = await getMarketHistory({
+      historyData.value = await stockApi.getMarketHistory({
         interval: 'daily',
         limit: PERIOD_LIMIT[period],
       })

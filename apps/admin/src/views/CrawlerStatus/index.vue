@@ -80,8 +80,8 @@ async function triggerCrawler(crawlerName: string): Promise<void> {
   triggerLoading.value = crawlerName
   triggerResult.value = null
   try {
-    const { data } = await axios.post('/api/admin/trigger-crawler', { crawlerName })
-    triggerResult.value = { crawler: crawlerName, success: true, message: `執行完成，寫入 ${(data as { count: number }).count} 筆` }
+    const { data } = await axios.post<{ count: number }>('/api/admin/trigger-crawler', { crawlerName })
+    triggerResult.value = { crawler: crawlerName, success: true, message: `執行完成，寫入 ${data.count} 筆` }
     await fetchData()
   } catch {
     triggerResult.value = { crawler: crawlerName, success: false, message: '觸發失敗' }
@@ -182,26 +182,51 @@ function relativeTime(dateStr: string | null): string {
       :class="['rounded-lg p-3 text-sm', triggerResult.success ? 'bg-green-900/30 text-green-400' : 'bg-red-900/30 text-red-400']"
     >
       [{{ triggerResult.crawler }}] {{ triggerResult.message }}
-      <button class="ml-3 text-xs opacity-60 hover:opacity-100" @click="triggerResult = null">✕</button>
+      <button
+        class="ml-3 text-xs opacity-60 hover:opacity-100"
+        @click="triggerResult = null"
+      >
+        ✕
+      </button>
     </div>
 
     <section>
-      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">爬蟲狀態</h2>
+      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">
+        爬蟲狀態
+      </h2>
       <div class="rounded-xl border border-white/10 bg-gray-900 overflow-hidden">
         <table class="w-full text-sm">
           <thead>
             <tr class="border-b border-white/10">
-              <th class="px-4 py-2.5 text-left text-xs text-gray-500">爬蟲名稱</th>
-              <th class="px-4 py-2.5 text-left text-xs text-gray-500">最後執行</th>
-              <th class="px-4 py-2.5 text-center text-xs text-gray-500">狀態</th>
-              <th class="px-4 py-2.5 text-right text-xs text-gray-500">筆數</th>
-              <th class="px-4 py-2.5 text-center text-xs text-gray-500">操作</th>
+              <th class="px-4 py-2.5 text-left text-xs text-gray-500">
+                爬蟲名稱
+              </th>
+              <th class="px-4 py-2.5 text-left text-xs text-gray-500">
+                最後執行
+              </th>
+              <th class="px-4 py-2.5 text-center text-xs text-gray-500">
+                狀態
+              </th>
+              <th class="px-4 py-2.5 text-right text-xs text-gray-500">
+                筆數
+              </th>
+              <th class="px-4 py-2.5 text-center text-xs text-gray-500">
+                操作
+              </th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="s in summaries" :key="s.crawlerName" class="border-b border-white/5">
-              <td class="px-4 py-2.5 font-mono text-xs text-gray-200">{{ s.crawlerName }}</td>
-              <td class="px-4 py-2.5 text-xs text-gray-400">{{ relativeTime(s.lastRunAt) }}</td>
+            <tr
+              v-for="s in summaries"
+              :key="s.crawlerName"
+              class="border-b border-white/5"
+            >
+              <td class="px-4 py-2.5 font-mono text-xs text-gray-200">
+                {{ s.crawlerName }}
+              </td>
+              <td class="px-4 py-2.5 text-xs text-gray-400">
+                {{ relativeTime(s.lastRunAt) }}
+              </td>
               <td class="px-4 py-2.5 text-center">
                 <span :class="['font-mono text-xs font-semibold', statusColor(s.lastStatus)]">
                   {{ statusLabel(s.lastStatus) }}
@@ -226,44 +251,80 @@ function relativeTime(dateStr: string | null): string {
     </section>
 
     <section>
-      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">近 7 日失敗次數</h2>
+      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">
+        近 7 日失敗次數
+      </h2>
       <div class="rounded-xl border border-white/10 bg-gray-900 p-4">
-        <div ref="chartContainer" style="height: 160px" class="w-full" />
+        <div
+          ref="chartContainer"
+          style="height: 160px"
+          class="w-full"
+        />
       </div>
     </section>
 
     <section>
       <div class="mb-3 flex items-center justify-between">
-        <h2 class="text-xs font-bold uppercase tracking-wide text-gray-500">最近執行紀錄</h2>
-        <button class="text-xs text-gray-500 hover:text-white" @click="void fetchData()">↻ 刷新</button>
+        <h2 class="text-xs font-bold uppercase tracking-wide text-gray-500">
+          最近執行紀錄
+        </h2>
+        <button
+          class="text-xs text-gray-500 hover:text-white"
+          @click="void fetchData()"
+        >
+          ↻ 刷新
+        </button>
       </div>
       <div class="rounded-xl border border-white/10 bg-gray-900 overflow-hidden">
         <table class="w-full text-xs">
           <thead>
             <tr class="border-b border-white/10">
-              <th class="px-4 py-2 text-left text-gray-500">爬蟲</th>
-              <th class="px-4 py-2 text-left text-gray-500">執行時間</th>
-              <th class="px-4 py-2 text-center text-gray-500">狀態</th>
-              <th class="px-4 py-2 text-right text-gray-500">筆數</th>
-              <th class="px-4 py-2 text-right text-gray-500">耗時</th>
+              <th class="px-4 py-2 text-left text-gray-500">
+                爬蟲
+              </th>
+              <th class="px-4 py-2 text-left text-gray-500">
+                執行時間
+              </th>
+              <th class="px-4 py-2 text-center text-gray-500">
+                狀態
+              </th>
+              <th class="px-4 py-2 text-right text-gray-500">
+                筆數
+              </th>
+              <th class="px-4 py-2 text-right text-gray-500">
+                耗時
+              </th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="log in logs" :key="log.id" class="border-b border-white/5 hover:bg-white/5">
-              <td class="px-4 py-2 font-mono text-gray-300">{{ log.crawlerName }}</td>
+            <tr
+              v-for="log in logs"
+              :key="log.id"
+              class="border-b border-white/5 hover:bg-white/5"
+            >
+              <td class="px-4 py-2 font-mono text-gray-300">
+                {{ log.crawlerName }}
+              </td>
               <td class="px-4 py-2 font-mono text-gray-400">
                 {{ new Date(log.runAt).toLocaleString('zh-TW') }}
               </td>
               <td class="px-4 py-2 text-center">
                 <span :class="['font-semibold', statusColor(log.status)]">{{ statusLabel(log.status) }}</span>
               </td>
-              <td class="px-4 py-2 text-right font-mono text-gray-300">{{ log.recordsCount?.toLocaleString() ?? '—' }}</td>
+              <td class="px-4 py-2 text-right font-mono text-gray-300">
+                {{ log.recordsCount?.toLocaleString() ?? '—' }}
+              </td>
               <td class="px-4 py-2 text-right font-mono text-gray-400">
                 {{ log.durationMs ? `${(log.durationMs / 1000).toFixed(1)}s` : '—' }}
               </td>
             </tr>
             <tr v-if="!logs.length">
-              <td colspan="5" class="py-8 text-center text-gray-600">無執行紀錄</td>
+              <td
+                colspan="5"
+                class="py-8 text-center text-gray-600"
+              >
+                無執行紀錄
+              </td>
             </tr>
           </tbody>
         </table>

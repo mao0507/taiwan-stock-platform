@@ -30,7 +30,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
       >
         <div class="absolute inset-0 bg-black/40 backdrop-blur-sm" />
         <div
-          :class="['relative w-full rounded-xl bg-white shadow-xl', sizeClass[size]]"
+          :class="['relative w-full rounded-xl bg-white shadow-xl', sizeClass[size ?? 'md']]"
           role="dialog"
           aria-modal="true"
         >
