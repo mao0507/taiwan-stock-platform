@@ -1,0 +1,27 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { DatabaseModule } from '@/common/database/database.module';
+import { RedisModule } from '@/common/redis/redis.module';
+import { MarketModule } from '@/market/market.module';
+import { StocksModule } from '@/stocks/stocks.module';
+import { InstitutionalModule } from '@/institutional/institutional.module';
+import { MarginModule } from '@/margin/margin.module';
+import { ScreenerModule } from '@/screener/screener.module';
+import { NewsModule } from '@/news/news.module';
+import { HealthController } from '@/common/health/health.controller';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
+    DatabaseModule,
+    RedisModule,
+    MarketModule,
+    StocksModule,
+    InstitutionalModule,
+    MarginModule,
+    ScreenerModule,
+    NewsModule,
+  ],
+  controllers: [HealthController],
+})
+export class AppModule {}
