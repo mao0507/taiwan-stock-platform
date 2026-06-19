@@ -1,0 +1,9 @@
+{
+  "extends": "@taiwan-stock/tsconfig/vue",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@/*": ["src/*"] }
+  },
+  "include": ["src/**/*", "env.d.ts"],
+  "exclude": ["node_modules", "dist"]
+}
