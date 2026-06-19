@@ -1,0 +1,10 @@
+{
+  "name": "@taiwan-stock/tsconfig",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./base": "./base.json",
+    "./vue": "./vue.json",
+    "./nestjs": "./nestjs.json"
+  }
+}
