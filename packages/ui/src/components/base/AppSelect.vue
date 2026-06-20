@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import {
+  SelectRoot, SelectTrigger, SelectValue, SelectIcon, SelectPortal,
+  SelectContent, SelectViewport, SelectItem, SelectItemText, SelectItemIndicator,
+  SelectScrollUpButton, SelectScrollDownButton,
+} from 'radix-vue'
 import { cn } from '../../lib/utils'
 
 interface SelectOption {
@@ -18,31 +23,86 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), { disabled: false })
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+
+function onUpdate(value: string | number): void {
+  emit('update:modelValue', String(value))
+}
 </script>
 
 <template>
   <div class="flex flex-col gap-1">
-    <label v-if="label" class="text-sm font-medium text-gray-700">{{ label }}</label>
-    <select
-      :value="modelValue"
+    <label
+      v-if="label"
+      class="text-sm font-medium text-gray-700"
+    >{{ label }}</label>
+
+    <SelectRoot
+      :model-value="modelValue !== undefined ? String(modelValue) : undefined"
       :disabled="disabled"
-      :class="cn(
-        'h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm',
-        'transition-colors outline-none focus:border-up focus:ring-2 focus:ring-up/20',
-        'disabled:cursor-not-allowed disabled:bg-gray-50',
-        props.class,
-      )"
-      @change="emit('update:modelValue', ($event.target as HTMLSelectElement).value)"
+      @update:model-value="onUpdate"
     >
-      <option v-if="placeholder" value="" disabled selected>{{ placeholder }}</option>
-      <option
-        v-for="opt in options"
-        :key="opt.value"
-        :value="opt.value"
+      <SelectTrigger
+        :class="cn(
+          'flex h-10 w-full items-center justify-between rounded-lg border border-gray-200 bg-white px-3 text-sm',
+          'transition-colors outline-none focus:border-up focus:ring-2 focus:ring-up/20 data-[state=open]:border-up',
+          'disabled:cursor-not-allowed disabled:bg-gray-50',
+          props.class,
+        )"
       >
-        {{ opt.label }}
-      </option>
-    </select>
-    <p v-if="error" class="text-xs text-red-500">{{ error }}</p>
+        <SelectValue :placeholder="placeholder ?? ''" />
+        <SelectIcon as-child>
+          <svg
+            class="h-4 w-4 text-gray-400 transition-transform data-[state=open]:rotate-180"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          ><path d="M6 9l6 6 6-6" /></svg>
+        </SelectIcon>
+      </SelectTrigger>
+
+      <SelectPortal>
+        <SelectContent
+          class="z-50 overflow-hidden rounded-xl2 border border-gray-100 bg-white shadow-soft animate-fade-up"
+          :side-offset="4"
+          position="popper"
+        >
+          <SelectScrollUpButton class="flex h-6 items-center justify-center text-gray-400">
+            ▲
+          </SelectScrollUpButton>
+          <SelectViewport class="p-1">
+            <SelectItem
+              v-for="opt in options"
+              :key="opt.value"
+              :value="String(opt.value)"
+              class="relative flex cursor-pointer select-none items-center justify-between rounded-lg px-3 py-2 text-sm text-gray-700 outline-none transition-colors data-[highlighted]:bg-up-soft data-[highlighted]:text-up data-[state=checked]:font-semibold data-[state=checked]:text-up"
+            >
+              <SelectItemText>{{ opt.label }}</SelectItemText>
+              <SelectItemIndicator>
+                <svg
+                  class="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ><path d="M20 6L9 17l-5-5" /></svg>
+              </SelectItemIndicator>
+            </SelectItem>
+          </SelectViewport>
+          <SelectScrollDownButton class="flex h-6 items-center justify-center text-gray-400">
+            ▼
+          </SelectScrollDownButton>
+        </SelectContent>
+      </SelectPortal>
+    </SelectRoot>
+
+    <p
+      v-if="error"
+      class="text-xs text-red-500"
+    >{{ error }}</p>
   </div>
 </template>
