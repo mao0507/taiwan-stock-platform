@@ -223,12 +223,12 @@ onUnmounted(() => {
   if (autoRefreshTimer) clearInterval(autoRefreshTimer)
 })
 
-function statusColor(status: string): string {
-  return ({ success: 'text-green-400', failed: 'text-red-400', partial: 'text-yellow-400', never: 'text-gray-600' } as Record<string, string>)[status] ?? 'text-gray-500'
+function statusBadge(status: string): string {
+  return ({ success: 'badge-ok', failed: 'badge-error', partial: 'badge-pending', never: 'badge bg-white/5 text-gray-600' } as Record<string, string>)[status] ?? 'badge bg-white/5 text-gray-500'
 }
 
 function statusLabel(status: string): string {
-  return ({ success: '✓ 成功', failed: '✗ 失敗', partial: '△ 部分', never: '— 未執行' } as Record<string, string>)[status] ?? '?'
+  return ({ success: '成功', failed: '失敗', partial: '部分', never: '未執行' } as Record<string, string>)[status] ?? '?'
 }
 
 function relativeTime(dateStr: string | null): string {
@@ -247,11 +247,11 @@ function relativeTime(dateStr: string | null): string {
   <div class="space-y-6">
     <div
       v-if="triggerResult"
-      :class="['rounded-lg p-3 text-sm', triggerResult.success ? 'bg-green-900/30 text-green-400' : 'bg-red-900/30 text-red-400']"
+      :class="['flex items-center justify-between rounded-lg p-3 text-sm', triggerResult.success ? 'bg-down/10 text-down' : 'bg-up/10 text-up']"
     >
-      [{{ triggerResult.crawler }}] {{ triggerResult.message }}
+      <span>[{{ triggerResult.crawler }}] {{ triggerResult.message }}</span>
       <button
-        class="ml-3 text-xs opacity-60 hover:opacity-100"
+        class="text-xs opacity-60 hover:opacity-100"
         @click="triggerResult = null"
       >
         ✕
@@ -259,57 +259,40 @@ function relativeTime(dateStr: string | null): string {
     </div>
 
     <section>
-      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">
+      <h2 class="mb-3 font-display text-xs font-bold uppercase tracking-wide text-gray-500">
         爬蟲狀態
       </h2>
-      <div class="rounded-xl border border-white/10 bg-gray-900 overflow-hidden">
-        <table class="w-full text-sm">
+      <div class="card overflow-hidden p-0">
+        <table class="table-modern">
           <thead>
-            <tr class="border-b border-white/10">
-              <th class="px-4 py-2.5 text-left text-xs text-gray-500">
-                爬蟲名稱
-              </th>
-              <th class="px-4 py-2.5 text-left text-xs text-gray-500">
-                最後執行
-              </th>
-              <th class="px-4 py-2.5 text-center text-xs text-gray-500">
-                狀態
-              </th>
-              <th class="px-4 py-2.5 text-right text-xs text-gray-500">
-                筆數
-              </th>
-              <th class="px-4 py-2.5 text-center text-xs text-gray-500">
-                操作
-              </th>
+            <tr>
+              <th>爬蟲名稱</th>
+              <th>最後執行</th>
+              <th class="text-center">狀態</th>
+              <th class="text-right">筆數</th>
+              <th class="text-center">操作</th>
             </tr>
           </thead>
           <tbody>
             <tr
               v-for="s in summaries"
               :key="s.crawlerName"
-              class="border-b border-white/5"
             >
-              <td class="px-4 py-2.5 font-mono text-xs text-gray-200">
-                {{ s.crawlerName }}
+              <td class="font-mono text-xs">{{ s.crawlerName }}</td>
+              <td class="text-xs text-gray-400">{{ relativeTime(s.lastRunAt) }}</td>
+              <td class="text-center">
+                <span :class="statusBadge(s.lastStatus)">{{ statusLabel(s.lastStatus) }}</span>
               </td>
-              <td class="px-4 py-2.5 text-xs text-gray-400">
-                {{ relativeTime(s.lastRunAt) }}
-              </td>
-              <td class="px-4 py-2.5 text-center">
-                <span :class="['font-mono text-xs font-semibold', statusColor(s.lastStatus)]">
-                  {{ statusLabel(s.lastStatus) }}
-                </span>
-              </td>
-              <td class="px-4 py-2.5 text-right font-mono text-xs text-gray-400">
+              <td class="text-right font-mono text-xs text-gray-400">
                 {{ s.lastRecords?.toLocaleString() ?? '—' }}
               </td>
-              <td class="px-4 py-2.5 text-center">
+              <td class="text-center">
                 <button
                   :disabled="!!triggerLoading"
-                  class="rounded px-2 py-1 text-xs font-medium text-gray-400 hover:bg-white/10 hover:text-white disabled:opacity-30"
+                  class="btn-ghost px-2.5 py-1 text-xs"
                   @click="triggerCrawler(s.crawlerName)"
                 >
-                  {{ triggerLoading === s.crawlerName ? '執行中…' : '▶ 觸發' }}
+                  {{ triggerLoading === s.crawlerName ? '執行中…' : '觸發' }}
                 </button>
               </td>
             </tr>
@@ -319,10 +302,10 @@ function relativeTime(dateStr: string | null): string {
     </section>
 
     <section>
-      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">
+      <h2 class="mb-3 font-display text-xs font-bold uppercase tracking-wide text-gray-500">
         近 7 日失敗次數
       </h2>
-      <div class="rounded-xl border border-white/10 bg-gray-900 p-4">
+      <div class="card">
         <div
           ref="chartContainer"
           style="height: 160px"
@@ -333,7 +316,7 @@ function relativeTime(dateStr: string | null): string {
 
     <section>
       <div class="mb-3 flex items-center justify-between">
-        <h2 class="text-xs font-bold uppercase tracking-wide text-gray-500">
+        <h2 class="font-display text-xs font-bold uppercase tracking-wide text-gray-500">
           執行記錄查詢
         </h2>
         <button
@@ -344,12 +327,12 @@ function relativeTime(dateStr: string | null): string {
         </button>
       </div>
 
-      <div class="mb-3 flex flex-wrap items-end gap-3 rounded-xl border border-white/10 bg-gray-900 p-3">
+      <div class="card mb-3 flex flex-wrap items-end gap-3">
         <div class="flex flex-col gap-1">
           <label class="text-[10px] text-gray-500">爬蟲</label>
           <select
             v-model="filterCrawler"
-            class="rounded border border-white/10 bg-gray-800 px-2 py-1.5 text-xs text-gray-200"
+            class="input-field"
           >
             <option value="">
               全部
@@ -368,7 +351,7 @@ function relativeTime(dateStr: string | null): string {
           <label class="text-[10px] text-gray-500">狀態</label>
           <select
             v-model="filterStatus"
-            class="rounded border border-white/10 bg-gray-800 px-2 py-1.5 text-xs text-gray-200"
+            class="input-field"
           >
             <option value="">
               全部
@@ -390,7 +373,7 @@ function relativeTime(dateStr: string | null): string {
           <input
             v-model="filterFrom"
             type="date"
-            class="rounded border border-white/10 bg-gray-800 px-2 py-1.5 text-xs text-gray-200"
+            class="input-field"
           >
         </div>
 
@@ -399,47 +382,37 @@ function relativeTime(dateStr: string | null): string {
           <input
             v-model="filterTo"
             type="date"
-            class="rounded border border-white/10 bg-gray-800 px-2 py-1.5 text-xs text-gray-200"
+            class="input-field"
           >
         </div>
 
         <button
-          class="rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"
+          class="btn-primary px-3 py-1.5 text-xs"
           @click="applyFilters"
         >
           查詢
         </button>
         <button
-          class="rounded border border-white/10 px-3 py-1.5 text-xs text-gray-400 hover:bg-white/10"
+          class="btn-ghost px-3 py-1.5 text-xs"
           @click="resetFilters"
         >
           清除篩選
         </button>
 
-        <span class="ml-auto text-xs text-gray-500">
+        <span class="ml-auto font-mono text-xs text-gray-500">
           共 {{ logTotal.toLocaleString() }} 筆
         </span>
       </div>
 
-      <div class="rounded-xl border border-white/10 bg-gray-900 overflow-hidden">
-        <table class="w-full text-xs">
+      <div class="card overflow-hidden p-0">
+        <table class="table-modern text-xs">
           <thead>
-            <tr class="border-b border-white/10">
-              <th class="px-4 py-2 text-left text-gray-500">
-                爬蟲
-              </th>
-              <th class="px-4 py-2 text-left text-gray-500">
-                執行時間
-              </th>
-              <th class="px-4 py-2 text-center text-gray-500">
-                狀態
-              </th>
-              <th class="px-4 py-2 text-right text-gray-500">
-                筆數
-              </th>
-              <th class="px-4 py-2 text-right text-gray-500">
-                耗時
-              </th>
+            <tr>
+              <th>爬蟲</th>
+              <th>執行時間</th>
+              <th class="text-center">狀態</th>
+              <th class="text-right">筆數</th>
+              <th class="text-right">耗時</th>
             </tr>
           </thead>
           <tbody>
@@ -447,30 +420,21 @@ function relativeTime(dateStr: string | null): string {
               v-for="log in logs"
               :key="log.id"
             >
-              <tr class="border-b border-white/5 hover:bg-white/5">
-                <td class="px-4 py-2 font-mono text-gray-300">
-                  {{ log.crawlerName }}
+              <tr>
+                <td class="font-mono">{{ log.crawlerName }}</td>
+                <td class="font-mono text-gray-400">{{ new Date(log.runAt).toLocaleString('zh-TW') }}</td>
+                <td class="text-center">
+                  <span :class="statusBadge(log.status)">{{ statusLabel(log.status) }}</span>
                 </td>
-                <td class="px-4 py-2 font-mono text-gray-400">
-                  {{ new Date(log.runAt).toLocaleString('zh-TW') }}
-                </td>
-                <td class="px-4 py-2 text-center">
-                  <span :class="['font-semibold', statusColor(log.status)]">{{ statusLabel(log.status) }}</span>
-                </td>
-                <td class="px-4 py-2 text-right font-mono text-gray-300">
-                  {{ log.recordsCount?.toLocaleString() ?? '—' }}
-                </td>
-                <td class="px-4 py-2 text-right font-mono text-gray-400">
+                <td class="text-right font-mono">{{ log.recordsCount?.toLocaleString() ?? '—' }}</td>
+                <td class="text-right font-mono text-gray-400">
                   {{ log.durationMs ? `${(log.durationMs / 1000).toFixed(1)}s` : '—' }}
                 </td>
               </tr>
-              <tr
-                v-if="log.errorMessage"
-                class="border-b border-white/5 bg-red-950/30"
-              >
+              <tr v-if="log.errorMessage">
                 <td
                   colspan="5"
-                  class="px-4 py-1.5 font-mono text-[11px] text-red-400"
+                  class="bg-up/[0.06] font-mono text-[11px] text-up"
                 >
                   ⚠ {{ log.errorMessage }}
                 </td>
@@ -479,7 +443,7 @@ function relativeTime(dateStr: string | null): string {
             <tr v-if="!isLogsLoading && !logs.length">
               <td
                 colspan="5"
-                class="py-8 text-center text-gray-600"
+                class="border-b-0 py-8 text-center text-gray-600"
               >
                 無執行紀錄
               </td>
@@ -487,7 +451,7 @@ function relativeTime(dateStr: string | null): string {
             <tr v-if="isLogsLoading">
               <td
                 colspan="5"
-                class="py-8 text-center text-gray-600"
+                class="border-b-0 py-8 text-center text-gray-600"
               >
                 載入中…
               </td>
@@ -496,7 +460,7 @@ function relativeTime(dateStr: string | null): string {
         </table>
 
         <div class="flex items-center justify-between border-t border-white/10 px-4 py-2 text-xs text-gray-500">
-          <span>第 {{ logPage }} / {{ logTotalPages }} 頁</span>
+          <span class="font-mono">第 {{ logPage }} / {{ logTotalPages }} 頁</span>
           <div class="flex gap-1">
             <button
               class="rounded px-2 py-1 hover:bg-white/10 hover:text-white disabled:opacity-30"

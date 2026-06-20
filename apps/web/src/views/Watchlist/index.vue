@@ -99,7 +99,7 @@ function goToStock(id: string): void {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">
+      <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
         自選股
       </h1>
       <span class="text-sm text-gray-400">{{ watchlist.length }} 支追蹤中</span>
@@ -140,7 +140,7 @@ function goToStock(id: string): void {
       <div
         v-for="item in watchlist"
         :key="item.stockId"
-        class="rounded-xl border border-gray-100 bg-white shadow-sm transition-shadow hover:shadow"
+        class="card p-0 transition-shadow hover:shadow-md"
       >
         <div class="flex items-center gap-3 border-b border-gray-50 p-4">
           <div

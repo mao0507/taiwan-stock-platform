@@ -106,12 +106,12 @@ const tabs: { key: TabKey; label: string }[] = [
     </div>
     <div
       v-else-if="currentStock"
-      class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm"
+      class="card"
     >
       <div class="flex items-start justify-between gap-4">
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="text-xl font-bold text-gray-900">
+            <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
               {{ currentStock.name }}
             </h1>
             <span class="font-mono text-sm text-gray-400">{{ currentStock.id }}</span>
@@ -152,7 +152,7 @@ const tabs: { key: TabKey; label: string }[] = [
     </div>
 
     <!-- Tabs -->
-    <div class="rounded-xl border border-gray-100 bg-white shadow-sm">
+    <div class="card p-0">
       <div class="flex border-b border-gray-100">
         <button
           v-for="tab in tabs"

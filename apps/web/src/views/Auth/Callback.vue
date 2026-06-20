@@ -42,10 +42,16 @@ onMounted(async () => {
 <template>
   <div class="flex min-h-[50vh] flex-col items-center justify-center gap-4 text-center">
     <template v-if="error">
-      <div class="text-4xl">
-        ❌
-      </div>
-      <p class="text-sm font-medium text-red-600">
+      <svg
+        class="h-10 w-10 text-up"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      ><circle cx="12" cy="12" r="10" /><path d="M15 9l-6 6M9 9l6 6" /></svg>
+      <p class="text-sm font-medium text-up">
         {{ error }}
       </p>
       <p class="text-xs text-gray-400">

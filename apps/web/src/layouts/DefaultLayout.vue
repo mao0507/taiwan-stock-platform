@@ -37,36 +37,43 @@ function goToStock(id: string): void {
 }
 
 const navItems = [
-  { name: 'home', label: '大盤', icon: '📊' },
-  { name: 'institutional', label: '法人', icon: '🏦' },
-  { name: 'margin', label: '融資券', icon: '💰' },
-  { name: 'screener', label: '選股', icon: '🔍' },
-  { name: 'watchlist', label: '自選股', icon: '⭐' },
+  { name: 'home', label: '大盤', icon: 'M3 13h4v8H3zM10 8h4v13h-4zM17 4h4v17h-4z' },
+  { name: 'institutional', label: '法人', icon: 'M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6' },
+  { name: 'margin', label: '融資券', icon: 'M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6' },
+  { name: 'screener', label: '選股', icon: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.35-4.35' },
+  { name: 'watchlist', label: '自選股', icon: 'M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z' },
 ]
 </script>
 
 <template>
   <div class="flex min-h-screen bg-gray-50">
-    <aside class="fixed inset-y-0 left-0 z-30 w-16 flex flex-col items-center border-r border-gray-100 bg-white py-4 gap-2 md:w-20">
+    <aside class="fixed inset-y-0 left-0 z-30 flex w-16 flex-col items-center border-r border-gray-100 bg-white py-4 gap-2 md:w-20">
       <router-link
         to="/"
-        class="mb-4 text-center"
+        class="mb-4 flex h-9 w-9 items-center justify-center rounded-lg bg-up font-display text-sm font-bold text-white"
       >
-        <span class="block text-lg font-bold text-up">台</span>
-        <span class="block text-lg font-bold text-gray-800">股</span>
+        台股
       </router-link>
 
-      <nav class="flex flex-col gap-1 w-full px-2">
+      <nav class="flex w-full flex-col gap-1 px-2">
         <router-link
           v-for="item in navItems"
           :key="item.name"
           :to="{ name: item.name }"
-          class="flex flex-col items-center gap-0.5 rounded-lg px-1 py-2 text-center text-xs transition-colors"
+          class="flex flex-col items-center gap-1 rounded-lg px-1 py-2.5 text-center text-[11px] transition-all duration-200 ease-out"
           :class="$route.name === item.name
-            ? 'bg-up-soft text-up font-semibold'
+            ? 'bg-up-soft font-semibold text-up'
             : 'text-gray-500 hover:bg-gray-100'"
         >
-          <span class="text-xl">{{ item.icon }}</span>
+          <svg
+            class="h-5 w-5"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          ><path :d="item.icon" /></svg>
           <span class="hidden md:block">{{ item.label }}</span>
         </router-link>
       </nav>
@@ -95,17 +102,26 @@ const navItems = [
     <div class="flex flex-1 flex-col pl-16 md:pl-20">
       <header class="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-gray-100 bg-white/90 px-4 backdrop-blur">
         <div class="relative flex-1 max-w-sm">
+          <svg
+            class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          ><circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" /></svg>
           <input
             :value="searchQuery"
             placeholder="搜尋股票代號或名稱…"
-            class="w-full h-9 rounded-lg border border-gray-200 bg-gray-50 px-3 text-sm outline-none focus:border-up focus:ring-2 focus:ring-up/20"
+            class="input-field w-full pl-9"
             @input="onSearch(($event.target as HTMLInputElement).value)"
             @blur="onSearchBlur"
             @focus="showDropdown = searchResults.length > 0"
           >
           <div
             v-if="showDropdown"
-            class="absolute top-full left-0 right-0 mt-1 rounded-xl border border-gray-100 bg-white shadow-lg z-50"
+            class="absolute top-full left-0 right-0 mt-1 rounded-xl border border-gray-100 bg-white shadow-soft z-50"
           >
             <button
               v-for="s in searchResults"
@@ -121,7 +137,7 @@ const navItems = [
         </div>
       </header>
 
-      <main class="flex-1 p-4 md:p-6">
+      <main class="flex-1 animate-fade-up p-4 md:p-6">
         <RouterView />
       </main>
     </div>

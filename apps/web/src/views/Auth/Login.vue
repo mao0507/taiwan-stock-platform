@@ -50,8 +50,8 @@ function onGoogleLogin(): void {
 </script>
 
 <template>
-  <div class="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-    <h2 class="mb-1 text-lg font-bold text-gray-900">
+  <div class="card">
+    <h2 class="mb-1 font-display text-lg font-bold text-gray-900">
       歡迎回來
     </h2>
     <p class="mb-5 text-sm text-gray-400">

@@ -61,15 +61,24 @@ function daysBehind(latest: string | null, expected: string): number {
   <div class="space-y-6">
     <div class="flex justify-end">
       <button
-        class="rounded-lg border border-white/10 bg-gray-900 px-3 py-1.5 text-xs text-gray-400 hover:text-white"
+        class="btn-ghost text-xs"
         @click="void fetchHealth()"
       >
-        ↻ 重新檢查
+        <svg
+          class="h-3.5 w-3.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        ><path d="M23 4v6h-6M1 20v-6h6" /><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15" /></svg>
+        重新檢查
       </button>
     </div>
 
     <section>
-      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">
+      <h2 class="mb-3 font-display text-xs font-bold uppercase tracking-wide text-gray-500">
         資料表健康狀態
       </h2>
       <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -77,23 +86,23 @@ function daysBehind(latest: string | null, expected: string): number {
           v-for="t in tableHealth"
           :key="t.tableName"
           :class="[
-            'rounded-xl border p-4',
-            t.isHealthy ? 'border-green-900/50 bg-green-950/30' : 'border-red-900/50 bg-red-950/30',
+            'card',
+            t.isHealthy ? 'border-down/30 bg-down/[0.04]' : 'border-up/30 bg-up/[0.04]',
           ]"
         >
           <div class="flex items-center justify-between">
             <span class="text-sm font-medium text-white">{{ t.label }}</span>
-            <span class="text-lg">{{ t.isHealthy ? '✅' : '❌' }}</span>
+            <span :class="['h-2.5 w-2.5 rounded-full', t.isHealthy ? 'bg-down' : 'bg-up']" />
           </div>
           <div class="mt-2">
             <div class="font-mono text-xs text-gray-400">
-              最新：<span :class="t.isHealthy ? 'text-green-400' : 'text-red-400'">
+              最新：<span :class="t.isHealthy ? 'text-down' : 'text-up'">
                 {{ t.latestDate ?? '無資料' }}
               </span>
             </div>
             <div
               v-if="!t.isHealthy && t.latestDate"
-              class="mt-0.5 font-mono text-xs text-red-400"
+              class="mt-0.5 font-mono text-xs text-up"
             >
               落後 {{ daysBehind(t.latestDate, t.expectedDate) }} 天
             </div>
@@ -103,16 +112,16 @@ function daysBehind(latest: string | null, expected: string): number {
     </section>
 
     <section>
-      <h2 class="mb-3 text-xs font-bold uppercase tracking-wide text-gray-500">
+      <h2 class="mb-3 font-display text-xs font-bold uppercase tracking-wide text-gray-500">
         缺漏交易日
         <span
           v-if="missingDays.length"
-          class="ml-2 rounded-full bg-red-900/50 px-2 py-0.5 text-xs text-red-400"
+          class="badge-error ml-2"
         >
           {{ missingDays.length }} 天
         </span>
       </h2>
-      <div class="rounded-xl border border-white/10 bg-gray-900 p-4">
+      <div class="card">
         <div
           v-if="isLoading"
           class="text-sm text-gray-500"
@@ -121,9 +130,9 @@ function daysBehind(latest: string | null, expected: string): number {
         </div>
         <div
           v-else-if="missingDays.length === 0"
-          class="text-sm text-green-400"
+          class="text-sm text-down"
         >
-          ✓ 近 30 個交易日資料完整
+          近 30 個交易日資料完整
         </div>
         <div
           v-else
@@ -136,11 +145,11 @@ function daysBehind(latest: string | null, expected: string): number {
             <span
               v-for="d in missingDays"
               :key="d"
-              class="rounded bg-red-900/40 px-2 py-1 font-mono text-xs text-red-300"
+              class="badge-error font-mono"
             >{{ d }}</span>
           </div>
           <p class="mt-3 text-xs text-gray-500">
-            可使用補爬指令：<code class="rounded bg-gray-800 px-1.5 py-0.5 text-gray-300">
+            可使用補爬指令：<code class="rounded bg-white/5 px-1.5 py-0.5 font-mono text-gray-300">
               uv run python scripts/backfill.py --crawler twse_daily --date YYYY-MM-DD
             </code>
           </p>

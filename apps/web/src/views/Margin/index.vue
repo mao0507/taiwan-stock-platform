@@ -101,12 +101,12 @@ function fmtChange(v: number): string {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">
+      <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
         融資融券
       </h1>
     </div>
 
-    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+    <div class="flex flex-wrap items-center gap-3 card">
       <AppSelect
         v-model="market"
         :options="marketOptions"
@@ -115,9 +115,9 @@ function fmtChange(v: number): string {
     </div>
 
     <!-- 融資增減排行 -->
-    <div class="rounded-xl border border-gray-100 bg-white shadow-sm">
+    <div class="card p-0">
       <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-gray-700">
+        <h2 class="font-display text-sm font-semibold text-gray-700">
           融資增減排行（前 30）
         </h2>
         <div class="flex rounded-lg border border-gray-200 overflow-hidden">
@@ -176,9 +176,9 @@ function fmtChange(v: number): string {
     </div>
 
     <!-- 高券資比篩選 -->
-    <div class="rounded-xl border border-gray-100 bg-white shadow-sm">
+    <div class="card p-0">
       <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-gray-700">
+        <h2 class="font-display text-sm font-semibold text-gray-700">
           高券資比篩選
         </h2>
         <div class="flex items-center gap-2">

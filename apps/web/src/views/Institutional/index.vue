@@ -113,13 +113,13 @@ function goToStock(id: string): void {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">
+      <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
         法人動向
       </h1>
     </div>
 
     <!-- 篩選列 -->
-    <div class="flex flex-wrap items-center gap-3 rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+    <div class="flex flex-wrap items-center gap-3 card">
       <AppSelect
         v-model="market"
         :options="marketOptions"
@@ -147,9 +147,9 @@ function goToStock(id: string): void {
     </div>
 
     <!-- 買賣超排行表格 -->
-    <div class="rounded-xl border border-gray-100 bg-white shadow-sm">
+    <div class="card p-0">
       <div class="border-b border-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-gray-700">
+        <h2 class="font-display text-sm font-semibold text-gray-700">
           {{ orderType === 'buy' ? '買超' : '賣超' }}排行（前 30）
         </h2>
       </div>
@@ -191,9 +191,9 @@ function goToStock(id: string): void {
     </div>
 
     <!-- 連買/連賣篩選 -->
-    <div class="rounded-xl border border-gray-100 bg-white shadow-sm">
+    <div class="card p-0">
       <div class="border-b border-gray-100 px-4 py-3">
-        <h2 class="text-sm font-semibold text-gray-700">
+        <h2 class="font-display text-sm font-semibold text-gray-700">
           連買／連賣篩選
         </h2>
       </div>

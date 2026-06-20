@@ -148,12 +148,12 @@ function fmtAmt(v: number | null): string {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">
+      <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
         選股篩選器
       </h1>
     </div>
 
-    <div class="rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+    <div class="card">
       <div class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <p class="mb-1.5 text-xs font-medium uppercase tracking-wide text-gray-400">
@@ -234,7 +234,7 @@ function fmtAmt(v: number | null): string {
           type="button"
           @click="onSubmit"
         >
-          🔍 開始篩選
+          開始篩選
         </AppButton>
         <AppButton
           variant="ghost"
@@ -248,7 +248,7 @@ function fmtAmt(v: number | null): string {
 
     <div
       v-if="hasSearched"
-      class="rounded-xl border border-gray-100 bg-white shadow-sm"
+      class="card p-0"
     >
       <div class="flex items-center justify-between border-b border-gray-100 px-4 py-3">
         <span class="text-sm text-gray-500">

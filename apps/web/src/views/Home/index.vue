@@ -51,7 +51,7 @@ function fmtValue(v: number): string {
 <template>
   <div class="space-y-6">
     <div class="flex items-center justify-between">
-      <h1 class="text-xl font-bold text-gray-900">
+      <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
         大盤總覽
       </h1>
       <span class="text-xs text-gray-400">每日 14:35 更新</span>
@@ -65,7 +65,7 @@ function fmtValue(v: number): string {
       v-else-if="overview"
       class="grid grid-cols-2 gap-3 sm:grid-cols-4"
     >
-      <div class="col-span-2 rounded-xl border border-gray-100 bg-white p-4 shadow-sm sm:col-span-1">
+      <div class="col-span-2 card sm:col-span-1">
         <div class="text-xs font-medium uppercase tracking-wide text-gray-400">
           加權指數
         </div>
@@ -81,7 +81,7 @@ function fmtValue(v: number): string {
         </div>
       </div>
 
-      <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+      <div class="card">
         <div class="text-xs font-medium uppercase tracking-wide text-gray-400">
           成交值
         </div>
@@ -90,7 +90,7 @@ function fmtValue(v: number): string {
         </div>
       </div>
 
-      <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+      <div class="card">
         <div class="text-xs font-medium uppercase tracking-wide text-gray-400">
           上漲
         </div>
@@ -102,7 +102,7 @@ function fmtValue(v: number): string {
         </div>
       </div>
 
-      <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
+      <div class="card">
         <div class="text-xs font-medium uppercase tracking-wide text-gray-400">
           下跌
         </div>
@@ -118,7 +118,7 @@ function fmtValue(v: number): string {
     <!-- 漲跌家數視覺化長條 -->
     <div
       v-if="upDownStats"
-      class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm"
+      class="card"
     >
       <div class="mb-2 flex items-center justify-between text-xs text-gray-500">
         <span class="font-semibold text-up">▲ {{ overview?.upCount }}</span>
@@ -145,8 +145,8 @@ function fmtValue(v: number): string {
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
       <!-- 左側：走勢圖 + 熱力圖 -->
       <div class="space-y-6 lg:col-span-2">
-        <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-          <h2 class="mb-3 text-sm font-semibold text-gray-700">
+        <div class="card">
+          <h2 class="mb-3 font-display text-sm font-semibold text-gray-700">
             加權指數走勢
           </h2>
           <LoadingSkeleton
@@ -162,8 +162,8 @@ function fmtValue(v: number): string {
           />
         </div>
 
-        <div class="rounded-xl border border-gray-100 bg-white p-4 shadow-sm">
-          <h2 class="mb-3 text-sm font-semibold text-gray-700">
+        <div class="card">
+          <h2 class="mb-3 font-display text-sm font-semibold text-gray-700">
             類股漲跌熱力圖
           </h2>
           <LoadingSkeleton
@@ -179,9 +179,9 @@ function fmtValue(v: number): string {
       </div>
 
       <!-- 右側：最新市場新聞 -->
-      <div class="rounded-xl border border-gray-100 bg-white shadow-sm">
+      <div class="card p-0">
         <div class="border-b border-gray-100 px-4 py-3">
-          <h2 class="text-sm font-semibold text-gray-700">
+          <h2 class="font-display text-sm font-semibold text-gray-700">
             市場最新消息
           </h2>
         </div>

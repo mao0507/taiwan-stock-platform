@@ -63,15 +63,15 @@ function providerLabel(p: string): string {
       <input
         v-model="searchQuery"
         placeholder="搜尋 email 或暱稱…"
-        class="h-9 rounded-lg border border-white/10 bg-gray-900 px-3 text-sm text-white placeholder-gray-600 outline-none focus:border-white/30"
+        class="input-field w-64"
       >
       <span class="text-sm text-gray-500">
-        共 <strong class="text-white">{{ users.length }}</strong> 位會員
-        （活躍 {{ users.filter(u => u.isActive).length }}）
+        共 <strong class="font-mono text-white">{{ users.length }}</strong> 位會員
+        （活躍 <strong class="font-mono text-down">{{ users.filter(u => u.isActive).length }}</strong>）
       </span>
     </div>
 
-    <div class="rounded-xl border border-white/10 bg-gray-900 overflow-hidden">
+    <div class="card overflow-hidden p-0">
       <div
         v-if="isLoading"
         class="py-8 text-center text-sm text-gray-500"
@@ -80,61 +80,45 @@ function providerLabel(p: string): string {
       </div>
       <table
         v-else
-        class="w-full text-sm"
+        class="table-modern"
       >
         <thead>
-          <tr class="border-b border-white/10">
-            <th class="px-4 py-2.5 text-left text-xs text-gray-500">
-              Email
-            </th>
-            <th class="px-4 py-2.5 text-left text-xs text-gray-500">
-              暱稱
-            </th>
-            <th class="px-4 py-2.5 text-center text-xs text-gray-500">
-              登入方式
-            </th>
-            <th class="px-4 py-2.5 text-center text-xs text-gray-500">
-              狀態
-            </th>
-            <th class="px-4 py-2.5 text-left text-xs text-gray-500">
-              註冊時間
-            </th>
-            <th class="px-4 py-2.5 text-center text-xs text-gray-500">
-              操作
-            </th>
+          <tr>
+            <th>Email</th>
+            <th>暱稱</th>
+            <th class="text-center">登入方式</th>
+            <th class="text-center">狀態</th>
+            <th>註冊時間</th>
+            <th class="text-center">操作</th>
           </tr>
         </thead>
         <tbody>
           <tr
             v-for="user in filteredUsers()"
             :key="user.id"
-            :class="['border-b border-white/5', !user.isActive && 'opacity-50']"
+            :class="!user.isActive && 'opacity-50'"
           >
-            <td class="px-4 py-2.5 text-gray-300">
-              {{ user.email }}
-            </td>
-            <td class="px-4 py-2.5 text-gray-400">
-              {{ user.nickname }}
-            </td>
-            <td class="px-4 py-2.5 text-center">
-              <span class="rounded bg-gray-800 px-2 py-0.5 text-xs text-gray-400">
+            <td>{{ user.email }}</td>
+            <td class="text-gray-400">{{ user.nickname }}</td>
+            <td class="text-center">
+              <span class="badge bg-white/5 text-gray-400">
                 {{ providerLabel(user.authProvider) }}
               </span>
             </td>
-            <td class="px-4 py-2.5 text-center">
-              <span :class="['font-semibold text-xs', user.isActive ? 'text-green-400' : 'text-gray-600']">
+            <td class="text-center">
+              <span :class="user.isActive ? 'badge-ok' : 'badge bg-white/5 text-gray-600'">
                 {{ user.isActive ? '活躍' : '已停用' }}
               </span>
             </td>
-            <td class="px-4 py-2.5 font-mono text-xs text-gray-500">
+            <td class="font-mono text-xs text-gray-500">
               {{ new Date(user.createdAt).toLocaleDateString('zh-TW') }}
             </td>
-            <td class="px-4 py-2.5 text-center">
+            <td class="text-center">
               <button
                 :disabled="toggleLoading === user.id"
                 :class="[
-                  'rounded px-2 py-1 text-xs font-medium disabled:opacity-30',
-                  user.isActive ? 'text-red-400 hover:bg-red-900/30' : 'text-green-400 hover:bg-green-900/30',
+                  'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-30',
+                  user.isActive ? 'text-up hover:bg-up/10' : 'text-down hover:bg-down/10',
                 ]"
                 @click="toggleUserStatus(user.id, user.isActive)"
               >
@@ -145,7 +129,7 @@ function providerLabel(p: string): string {
           <tr v-if="!filteredUsers().length">
             <td
               colspan="6"
-              class="py-8 text-center text-sm text-gray-600"
+              class="border-b-0 py-8 text-center text-sm text-gray-600"
             >
               {{ searchQuery ? '無符合搜尋結果' : '目前沒有會員' }}
             </td>
