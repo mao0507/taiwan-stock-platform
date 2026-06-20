@@ -25,8 +25,8 @@ export const useAdminStore = defineStore('admin', () => {
 
   async function checkServices(): Promise<void> {
     const endpoints = [
-      { name: 'Stock API', url: 'http://localhost:3002/health' },
-      { name: 'Auth Service', url: 'http://localhost:3001/health' },
+      { name: 'Stock API', url: '/health/stock' },
+      { name: 'Auth Service', url: '/health/auth' },
     ]
 
     services.value = await Promise.all(
@@ -45,8 +45,11 @@ export const useAdminStore = defineStore('admin', () => {
   async function fetchTodayLogs(): Promise<void> {
     isLoading.value = true
     try {
-      const { data } = await axios.get<CrawlerLog[]>('/api/admin/crawler-logs/today')
-      todayLogs.value = data
+      const today = new Date().toISOString().split('T')[0]
+      const { data } = await axios.get<{ items: CrawlerLog[] }>('/api/admin/crawler-logs', {
+        params: { from: `${today}T00:00:00`, to: `${today}T23:59:59`, pageSize: 100 },
+      })
+      todayLogs.value = data.items
     } catch {
       todayLogs.value = []
     } finally {
