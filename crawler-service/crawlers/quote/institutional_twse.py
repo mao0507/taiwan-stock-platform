@@ -12,7 +12,7 @@ class InstitutionalCrawler(BaseCrawler):
     BASE_URL = "https://www.twse.com.tw/rwd/zh/fund/T86"
 
     async def crawl(self) -> int:
-        today = date.today().strftime("%Y%m%d")
+        today = self.target_date.strftime("%Y%m%d")
         data = await self._fetch_json(
             self.BASE_URL,
             params={"date": today, "selectType": "ALLBUT0999"},
@@ -24,12 +24,12 @@ class InstitutionalCrawler(BaseCrawler):
 
         records = []
         for row in data.get("data", []):
-            record = self._parse_row(row, date.today())
+            record = self._parse_row(row, self.target_date)
             if record:
                 records.append(record)
 
         count = await DataWriter.write_institutional(records)
-        await publisher.publish_done(self.crawler_name, date.today(), count)
+        await publisher.publish_done(self.crawler_name, self.target_date, count)
         logger.info(f"[{self.crawler_name}] {count} records written")
         return count
 

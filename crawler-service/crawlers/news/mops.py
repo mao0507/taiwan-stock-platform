@@ -20,7 +20,7 @@ class MOPSNewsCrawler(BaseNewsCrawler):
     }
 
     async def fetch_news_list(self) -> list[dict]:
-        today = date.today().strftime("%Y%m%d")
+        today = self.target_date.strftime("%Y%m%d")
         try:
             data = await self._fetch_json(
                 self.BASE_URL,

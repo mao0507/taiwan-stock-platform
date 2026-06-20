@@ -12,7 +12,7 @@ class InstitutionalTPEXCrawler(BaseCrawler):
     BASE_URL = "https://www.tpex.org.tw/web/stock/3insti/daily_trade/3itrade_print.php"
 
     async def crawl(self) -> int:
-        today = date.today()
+        today = self.target_date
         tw_date = f"{today.year - 1911}/{today.month:02d}/{today.day:02d}"
 
         data = await self._fetch_json(

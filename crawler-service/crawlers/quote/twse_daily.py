@@ -14,7 +14,7 @@ class TWSEDailyQuoteCrawler(BaseCrawler):
     SKIP_KEYWORDS = ["合計", "小計", "ETF", "指數", "基金"]
 
     async def crawl(self) -> int:
-        today = date.today().strftime("%Y%m%d")
+        today = self.target_date.strftime("%Y%m%d")
         data = await self._fetch_json(
             self.BASE_URL,
             params={"date": today, "type": "ALLBUT0999"},
@@ -29,7 +29,7 @@ class TWSEDailyQuoteCrawler(BaseCrawler):
 
         for table in data.get("tables", []):
             for row in table.get("data", []):
-                record = self._parse_row(row, date.today())
+                record = self._parse_row(row, self.target_date)
                 if record:
                     stock_name = record.pop("_stock_name")
                     records.append(record)
@@ -44,7 +44,7 @@ class TWSEDailyQuoteCrawler(BaseCrawler):
         if stocks_to_upsert:
             await DataWriter.upsert_stocks(stocks_to_upsert)
 
-        await publisher.publish_done(self.crawler_name, date.today(), count)
+        await publisher.publish_done(self.crawler_name, self.target_date, count)
         logger.info(f"[{self.crawler_name}] {count} quotes written")
         return count
 

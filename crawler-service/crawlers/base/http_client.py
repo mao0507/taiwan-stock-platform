@@ -16,7 +16,7 @@ USER_AGENTS = [
 BASE_HEADERS = {
     "Accept": "application/json, text/html, */*",
     "Accept-Language": "zh-TW,zh;q=0.9,en;q=0.8",
-    "Accept-Encoding": "gzip, deflate, br",
+    "Accept-Encoding": "gzip, deflate",
     "Connection": "keep-alive",
 }
 

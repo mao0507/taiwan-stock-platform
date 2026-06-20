@@ -2,6 +2,7 @@ import asyncio
 import random
 import time
 from abc import ABC, abstractmethod
+from datetime import date
 from typing import Any
 
 from loguru import logger
@@ -21,6 +22,14 @@ class BaseCrawler(ABC):
         self._retry_count = settings.retry_count
         self._delay_min = settings.request_delay_min
         self._delay_max = settings.request_delay_max
+        self._target_date: date | None = None
+
+    def set_target_date(self, target_date: date) -> None:
+        self._target_date = target_date
+
+    @property
+    def target_date(self) -> date:
+        return self._target_date or date.today()
 
     @abstractmethod
     async def crawl(self) -> int:

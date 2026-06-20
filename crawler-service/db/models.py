@@ -46,7 +46,7 @@ class StockModel(Base):
 
     id = Column(String(10), primary_key=True)
     name = Column(String(50), nullable=False)
-    market = Column(Enum(MarketEnum), nullable=False)
+    market = Column(Enum(MarketEnum, name="market_enum"), nullable=False)
     sector = Column(String(50), nullable=True)
     listing_date = Column(Date, nullable=True)
     is_active = Column(Boolean, default=True, nullable=False)
@@ -147,11 +147,11 @@ class NewsModel(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid())
     title = Column(String(500), nullable=False)
     summary = Column(Text, nullable=True)
-    source = Column(Enum(NewsSourceEnum), nullable=False)
+    source = Column(Enum(NewsSourceEnum, name="news_source_enum"), nullable=False)
     url = Column(String(1000), unique=True, nullable=False)
     published_at = Column(DateTime(timezone=True), nullable=False)
     crawled_at = Column(DateTime(timezone=True), server_default=func.now())
-    category = Column(Enum(NewsCategoryEnum), nullable=False)
+    category = Column(Enum(NewsCategoryEnum, name="news_category_enum"), nullable=False)
     is_mops_permanent = Column(Boolean, default=False, nullable=False)
 
 
@@ -168,7 +168,7 @@ class CrawlerLogModel(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
     crawler_name = Column(String(100), nullable=False)
     run_at = Column(DateTime(timezone=True), server_default=func.now())
-    status = Column(Enum(CrawlerStatusEnum), nullable=False)
+    status = Column(Enum(CrawlerStatusEnum, name="crawler_status_enum"), nullable=False)
     records_count = Column(Integer, nullable=True)
     error_message = Column(Text, nullable=True)
     duration_ms = Column(Integer, nullable=True)

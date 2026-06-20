@@ -14,7 +14,7 @@ class TPEXDailyQuoteCrawler(BaseCrawler):
     SKIP_KEYWORDS = ["合計", "小計", "ETF", "指數", "基金"]
 
     async def crawl(self) -> int:
-        today = date.today()
+        today = self.target_date
         tw_date = f"{today.year - 1911}/{today.month:02d}/{today.day:02d}"
 
         data = await self._fetch_json(

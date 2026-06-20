@@ -12,7 +12,7 @@ class MarginTradingCrawler(BaseCrawler):
     BASE_URL = "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN"
 
     async def crawl(self) -> int:
-        today = date.today().strftime("%Y%m%d")
+        today = self.target_date.strftime("%Y%m%d")
         data = await self._fetch_json(
             self.BASE_URL,
             params={"date": today, "selectType": "MS"},
@@ -25,12 +25,12 @@ class MarginTradingCrawler(BaseCrawler):
         records = []
         for table in data.get("tables", []):
             for row in table.get("data", []):
-                record = self._parse_row(row, date.today())
+                record = self._parse_row(row, self.target_date)
                 if record:
                     records.append(record)
 
         count = await DataWriter.write_margin(records)
-        await publisher.publish_done(self.crawler_name, date.today(), count)
+        await publisher.publish_done(self.crawler_name, self.target_date, count)
         logger.info(f"[{self.crawler_name}] {count} records written")
         return count
 

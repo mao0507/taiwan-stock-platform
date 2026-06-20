@@ -12,7 +12,7 @@ class MarginTradingTPEXCrawler(BaseCrawler):
     BASE_URL = "https://www.tpex.org.tw/web/stock/margin_trading/margin_balance/margin_bal_result.php"
 
     async def crawl(self) -> int:
-        today = date.today()
+        today = self.target_date
         tw_date = f"{today.year - 1911}/{today.month:02d}/{today.day:02d}"
 
         data = await self._fetch_json(

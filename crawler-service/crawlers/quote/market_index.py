@@ -11,7 +11,7 @@ class MarketIndexCrawler(BaseCrawler):
     referer_url = "https://www.twse.com.tw/"
 
     async def crawl(self) -> int:
-        today = date.today().strftime("%Y%m%d")
+        today = self.target_date.strftime("%Y%m%d")
         data = await self._fetch_json(
             "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX",
             params={"date": today, "type": "MS"},
@@ -27,7 +27,7 @@ class MarketIndexCrawler(BaseCrawler):
             return 0
 
         count = await DataWriter.write_market_index([record])
-        await publisher.publish_done(self.crawler_name, date.today(), count)
+        await publisher.publish_done(self.crawler_name, self.target_date, count)
         return count
 
     def _parse_taiex(self, tables: list) -> dict | None:
@@ -36,7 +36,7 @@ class MarketIndexCrawler(BaseCrawler):
                 if len(row) >= 4 and "加權" in str(row[0]):
                     try:
                         return {
-                            "date": date.today(),
+                            "date": self.target_date,
                             "taiex_close": DataCleaner.parse_numeric(row[1]),
                             "taiex_change": DataCleaner.parse_change(row[2]),
                             "taiex_change_pct": DataCleaner.parse_change(row[3]),
