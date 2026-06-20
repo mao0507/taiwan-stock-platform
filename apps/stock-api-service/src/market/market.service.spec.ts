@@ -76,5 +76,26 @@ describe('MarketService', () => {
       expect(result[0].change).toBe(200);
       expect(result[0].totalValue).toBe(250);
     });
+
+    it('monthly interval 依月聚合並計算漲跌', async () => {
+      const rows = [
+        { date: '2024-01-01', taiexClose: 18000, totalValue: 100 },
+        { date: '2024-02-01', taiexClose: 18500, totalValue: 200 },
+      ];
+      marketIndexRepo.createQueryBuilder.mockReturnValue(mockQueryBuilder('getMany', rows));
+
+      const result = await service.getHistory({ interval: 'monthly' });
+      expect(result).toHaveLength(2);
+      expect(result[1].close).toBe(18500);
+    });
+
+    it('支援 from/to 篩選日期區間', async () => {
+      const qb = mockQueryBuilder('getMany', []);
+      marketIndexRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.getHistory({ from: '2024-01-01', to: '2024-01-31' });
+      expect(qb.andWhere).toHaveBeenCalledWith('m.date >= :from', { from: '2024-01-01' });
+      expect(qb.andWhere).toHaveBeenCalledWith('m.date <= :to', { to: '2024-01-31' });
+    });
   });
 });

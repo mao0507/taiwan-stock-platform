@@ -26,6 +26,14 @@ describe('MarginService', () => {
       expect(result[0].marginChangeRate).toBe(10);
       expect(result[0].latestClose).toBe(600);
     });
+
+    it('market 非 ALL 時加上市場篩選', async () => {
+      const qb = mockQueryBuilder('getRawMany', []);
+      marginRepo.createQueryBuilder.mockReturnValueOnce(qb);
+
+      await service.getRanking('2024-01-01', 'decrease', 'TSE', 10);
+      expect(qb.andWhere).toHaveBeenCalledWith('s.market = :market', { market: 'TSE' });
+    });
   });
 
   describe('getHighRatio', () => {
@@ -44,6 +52,16 @@ describe('MarginService', () => {
 
       const result = await service.getHighRatio(5, 'ALL', 10);
       expect(result[0].ratio).toBe(10);
+    });
+
+    it('market 非 ALL 時加上市場篩選', async () => {
+      const qb = mockQueryBuilder('getRawMany', []);
+      marginRepo.createQueryBuilder
+        .mockReturnValueOnce(mockQueryBuilder('getRawOne', { date: '2024-01-01' }))
+        .mockReturnValueOnce(qb);
+
+      await service.getHighRatio(5, 'TSE', 10);
+      expect(qb.andWhere).toHaveBeenCalledWith('s.market = :market', { market: 'TSE' });
     });
   });
 });

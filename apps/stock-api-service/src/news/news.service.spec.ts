@@ -48,5 +48,16 @@ describe('NewsService', () => {
       expect(result.total).toBe(1);
       expect(result.items[0].relatedStocks).toEqual([]);
     });
+
+    it('支援 from/to/stockId 篩選', async () => {
+      const qb = mockQueryBuilder('getManyAndCount', [[], 0]);
+      newsRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.getMops({ from: '2024-01-01', to: '2024-01-31', stockId: '2330' });
+
+      expect(qb.andWhere).toHaveBeenCalledWith('n.published_at >= :from', { from: '2024-01-01' });
+      expect(qb.andWhere).toHaveBeenCalledWith('n.published_at <= :to', { to: '2024-01-31T23:59:59' });
+      expect(qb.innerJoin).toHaveBeenCalled();
+    });
   });
 });

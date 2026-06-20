@@ -31,6 +31,16 @@ describe('InstitutionalService', () => {
         { stockId: '2330', stockName: '台積電', market: 'TSE', buyAmount: 100, sellAmount: 50, netAmount: 50 },
       ]);
     });
+
+    it('market 非 ALL 時加上市場篩選', async () => {
+      const qb = mockQueryBuilder('getRawMany', []);
+      instRepo.createQueryBuilder
+        .mockReturnValueOnce(mockQueryBuilder('getRawOne', { date: '2024-01-01' }))
+        .mockReturnValueOnce(qb);
+
+      await service.getRanking(undefined, 'TSE', 'foreign', 'sell', 10);
+      expect(qb.andWhere).toHaveBeenCalledWith('s.market = :market', { market: 'TSE' });
+    });
   });
 
   describe('getContinuous', () => {
@@ -56,6 +66,15 @@ describe('InstitutionalService', () => {
       const result = await service.getContinuous(2, 'buy', 'foreign', 'ALL');
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({ stockId: '2330', totalNet: 150, latestClose: 600 });
+    });
+
+    it('market 非 ALL 時加上市場篩選', async () => {
+      const datesQb = mockQueryBuilder('getRawMany', [{ date: '2024-01-01' }]);
+      const mainQb = mockQueryBuilder('getRawMany', []);
+      instRepo.createQueryBuilder.mockReturnValueOnce(datesQb).mockReturnValueOnce(mainQb);
+
+      await service.getContinuous(1, 'sell', 'foreign', 'TSE');
+      expect(mainQb.andWhere).toHaveBeenCalledWith('s.market = :market', { market: 'TSE' });
     });
   });
 });

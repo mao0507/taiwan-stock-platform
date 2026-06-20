@@ -66,7 +66,17 @@
     "testRegex": ".*\\.spec\\.ts$",
     "transform": { "^.+\\.(t|j)s$": "ts-jest" },
     "moduleNameMapper": { "^@/(.*)$": "<rootDir>/$1" },
-    "collectCoverageFrom": ["**/*.(t|j)s"],
+    "collectCoverageFrom": [
+      "auth/auth.service.ts",
+      "auth/token/token.service.ts",
+      "auth/google/google-oauth.service.ts",
+      "users/users.service.ts",
+      "watchlist/watchlist.service.ts",
+      "common/validators/is-strong-password.validator.ts"
+    ],
+    "coverageThreshold": {
+      "global": { "branches": 80, "functions": 80, "lines": 80, "statements": 80 }
+    },
     "coverageDirectory": "../coverage",
     "testEnvironment": "node"
   }

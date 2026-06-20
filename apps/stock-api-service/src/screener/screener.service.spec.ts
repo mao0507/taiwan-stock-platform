@@ -32,4 +32,28 @@ describe('ScreenerService', () => {
       stockId: '2330', close: 600, changePct: 1.5, foreignNet: 100, marginChange: null,
     });
   });
+
+  it('套用所有篩選條件', async () => {
+    const qb = mockQueryBuilder('getRawMany', []);
+    quoteRepo.createQueryBuilder
+      .mockReturnValueOnce(mockQueryBuilder('getRawOne', { date: '2024-01-01' }))
+      .mockReturnValueOnce(qb);
+
+    await service.screen({
+      market: 'TSE', sector: '半導體',
+      priceMin: 100, priceMax: 1000,
+      changeMin: -5, changeMax: 5,
+      volumeMin: 1000,
+      foreignNetMin: 0, trustNetMin: 0, marginChangeMin: 0,
+    });
+
+    expect(qb.andWhere).toHaveBeenCalledWith('s.sector = :sector', { sector: '半導體' });
+    expect(qb.andWhere).toHaveBeenCalledWith('CAST(q.close AS FLOAT) <= :priceMax', { priceMax: 1000 });
+    expect(qb.andWhere).toHaveBeenCalledWith('CAST(q.changePct AS FLOAT) >= :changeMin', { changeMin: -5 });
+    expect(qb.andWhere).toHaveBeenCalledWith('CAST(q.changePct AS FLOAT) <= :changeMax', { changeMax: 5 });
+    expect(qb.andWhere).toHaveBeenCalledWith('CAST(q.volume AS FLOAT) >= :volumeMin', { volumeMin: 1000 });
+    expect(qb.andWhere).toHaveBeenCalledWith('CAST(i.foreignNet AS FLOAT) >= :foreignNetMin', { foreignNetMin: 0 });
+    expect(qb.andWhere).toHaveBeenCalledWith('CAST(i.trustNet AS FLOAT) >= :trustNetMin', { trustNetMin: 0 });
+    expect(qb.andWhere).toHaveBeenCalledWith('CAST(m.marginChange AS FLOAT) >= :marginChangeMin', { marginChangeMin: 0 });
+  });
 });

@@ -35,6 +35,14 @@ describe('StocksService', () => {
       const result = await service.search('23', 'ALL', 10);
       expect(result).toEqual(rows);
     });
+
+    it('market 非 ALL 時加上市場篩選', async () => {
+      const qb = mockQueryBuilder('getMany', []);
+      stockRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.search('23', 'TSE', 10);
+      expect(qb.andWhere).toHaveBeenCalledWith('s.market = :market', { market: 'TSE' });
+    });
   });
 
   describe('findOne', () => {
@@ -104,6 +112,26 @@ describe('StocksService', () => {
         { date: '2024-01-15', open: 10, high: 14, low: 9, close: 13, volume: 300, changePct: null },
       ]);
     });
+
+    it('支援 from/to 篩選日期區間', async () => {
+      const qb = mockQueryBuilder('getMany', []);
+      quoteRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.getQuote('2330', { from: '2024-01-01', to: '2024-01-31' });
+      expect(qb.andWhere).toHaveBeenCalledWith('q.date >= :from', { from: '2024-01-01' });
+      expect(qb.andWhere).toHaveBeenCalledWith('q.date <= :to', { to: '2024-01-31' });
+    });
+
+    it('monthly interval 跨多月時依月份排序', async () => {
+      const rows = [
+        { date: '2024-02-01', open: 20, high: 22, low: 19, close: 21, volume: 100 },
+        { date: '2024-01-01', open: 10, high: 12, low: 9, close: 11, volume: 100 },
+      ];
+      quoteRepo.createQueryBuilder.mockReturnValue(mockQueryBuilder('getMany', rows));
+
+      const result = await service.getQuote('2330', { interval: 'monthly' });
+      expect(result.map((r) => r.date)).toEqual(['2024-01-01', '2024-02-01']);
+    });
   });
 
   describe('getInstitutional', () => {
@@ -157,6 +185,18 @@ describe('StocksService', () => {
       const result = await service.getNews('2330', 1, 20);
       expect(result.meta).toEqual({ page: 1, limit: 20, total: 1, totalPages: 1 });
       expect(result.items).toHaveLength(1);
+    });
+
+    it('支援 source/category 篩選', async () => {
+      stockRepo.findOne.mockResolvedValue({ id: '2330' });
+      quoteRepo.findOne.mockResolvedValue(null);
+
+      const qb = mockQueryBuilder('getManyAndCount', [[], 0]);
+      newsRepo.createQueryBuilder.mockReturnValue(qb);
+
+      await service.getNews('2330', 1, 20, 'cnyes', 'market');
+      expect(qb.andWhere).toHaveBeenCalledWith('n.source = :source', { source: 'cnyes' });
+      expect(qb.andWhere).toHaveBeenCalledWith('n.category = :category', { category: 'market' });
     });
   });
 });
