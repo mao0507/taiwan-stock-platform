@@ -172,8 +172,8 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        VITE_STOCK_API_URL: ${VITE_STOCK_API_URL:-/api/stock}
-        VITE_AUTH_API_URL: ${VITE_AUTH_API_URL:-/api/auth}
+        VITE_STOCK_API_URL: ""
+        VITE_AUTH_API_URL: ""
     container_name: ts_web
     ports:
       - "3000:80"

@@ -16,8 +16,9 @@ export class MarketService {
   ) {}
 
   async getOverview() {
-    const latest = await this.marketIndexRepo.findOne({
+    const [latest] = await this.marketIndexRepo.find({
       order: { date: 'DESC' },
+      take: 1,
     });
     if (!latest) return null;
 
