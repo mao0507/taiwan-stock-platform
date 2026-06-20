@@ -47,7 +47,7 @@ describe('useWatchlistStore', () => {
     const store = useWatchlistStore()
     await store.add('2317')
 
-    expect(store.watchlist[0].stockId).toBe('2317')
+    expect(store.watchlist[0]!.stockId).toBe('2317')
   })
 
   it('add 失敗時往外拋並不修改清單', async () => {
@@ -77,6 +77,6 @@ describe('useWatchlistStore', () => {
     store.watchlist.push({ id: 'w1', stockId: '2330', note: null, addedAt: '2024-01-01' } as never)
     await store.updateNote('2330', '新筆記')
 
-    expect(store.watchlist[0].note).toBe('新筆記')
+    expect(store.watchlist[0]!.note).toBe('新筆記')
   })
 })
