@@ -35,17 +35,26 @@ class SectorCrawler(BaseCrawler):
         return count
 
     def _parse_row(self, row: list, trade_date: date) -> dict | None:
-        if len(row) < 4:
+        if len(row) < 5:
             return None
 
         sector_name = str(row[0]).strip()
-        if not sector_name or sector_name in ["類股名稱", "－"]:
+        if not sector_name or sector_name in ["類股名稱", "指數", "－"]:
             return None
+
+        index_value = DataCleaner.parse_numeric(row[1])
+        change = DataCleaner.parse_numeric(row[3])
+        if index_value is None or change is None:
+            return None
+        if "green" in str(row[2]):
+            change = -abs(change)
 
         return {
             "date": trade_date,
             "sector_name": sector_name,
-            "change_pct": DataCleaner.parse_change(row[2]),
-            "volume": int(DataCleaner.parse_numeric(row[3]) or 0) if len(row) > 3 else 0,
-            "value": int(DataCleaner.parse_numeric(row[4]) or 0) if len(row) > 4 else 0,
+            "index_value": index_value,
+            "change": change,
+            "change_pct": DataCleaner.parse_change(row[4]),
+            "volume": 0,
+            "value": 0,
         }

@@ -22,14 +22,16 @@ class TPEXDailyQuoteCrawler(BaseCrawler):
             params={"d": tw_date, "se": "EW", "l": "zh-tw"},
         )
 
-        if not data.get("iTotalRecords"):
+        tables = data.get("tables", [])
+        rows = tables[0].get("data", []) if tables else []
+        if not rows:
             logger.warning(f"[{self.crawler_name}] no records")
             return 0
 
         records = []
         stocks_to_upsert = []
 
-        for row in data.get("aaData", []):
+        for row in rows:
             record = self._parse_row(row, today)
             if record:
                 stock_name = record.pop("_stock_name")
@@ -87,10 +89,10 @@ class TPEXDailyQuoteCrawler(BaseCrawler):
             "high": high,
             "low": low,
             "close": close,
-            "volume": int(DataCleaner.parse_volume_in_thousand(volume_raw) or 0),
+            "volume": int(volume_raw or 0),
             "value": int(DataCleaner.parse_numeric(row[8]) or 0) if len(row) > 8 else 0,
             "change": change_val,
             "change_pct": round(float(change_pct), 2) if change_pct else None,
-            "transaction_count": 0,
+            "transaction_count": int(DataCleaner.parse_numeric(row[9]) or 0) if len(row) > 9 else 0,
             "_stock_name": stock_name,
         }

@@ -34,7 +34,7 @@ class InstitutionalCrawler(BaseCrawler):
         return count
 
     def _parse_row(self, row: list, trade_date: date) -> dict | None:
-        if len(row) < 12:
+        if len(row) < 17:
             return None
 
         stock_id = DataCleaner.normalize_stock_id(str(row[0]))
@@ -43,14 +43,17 @@ class InstitutionalCrawler(BaseCrawler):
 
         def to_int(v: str) -> int:
             n = DataCleaner.parse_numeric(v)
-            return int(n * 1000) if n else 0  # TWSE 單位千元 → 元
+            return int(n) if n else 0
 
-        foreign_buy = to_int(row[2])
-        foreign_sell = to_int(row[3])
-        trust_buy = to_int(row[5])
-        trust_sell = to_int(row[6])
-        dealer_buy = to_int(row[8])
-        dealer_sell = to_int(row[9])
+        # fields: 0代號 1名稱 2外陸資買進(不含自營商) 3賣出 4買賣超 5外資自營商買進 6賣出 7買賣超
+        #         8投信買進 9賣出 10買賣超 11自營商買賣超 12自營商買進(自行) 13賣出 14買賣超
+        #         15自營商買進(避險) 16賣出 17買賣超 18三大法人買賣超
+        foreign_buy = to_int(row[2]) + to_int(row[5])
+        foreign_sell = to_int(row[3]) + to_int(row[6])
+        trust_buy = to_int(row[8])
+        trust_sell = to_int(row[9])
+        dealer_buy = to_int(row[12]) + to_int(row[15])
+        dealer_sell = to_int(row[13]) + to_int(row[16])
 
         return {
             "date": trade_date,

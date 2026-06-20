@@ -20,12 +20,14 @@ class MarginTradingTPEXCrawler(BaseCrawler):
             params={"d": tw_date, "l": "zh-tw"},
         )
 
-        if not data.get("iTotalRecords"):
+        tables = data.get("tables", [])
+        rows = tables[0].get("data", []) if tables else []
+        if not rows:
             logger.warning(f"[{self.crawler_name}] no records")
             return 0
 
         records = []
-        for row in data.get("aaData", []):
+        for row in rows:
             record = self._parse_row(row, today)
             if record:
                 records.append(record)
@@ -47,19 +49,19 @@ class MarginTradingTPEXCrawler(BaseCrawler):
             n = DataCleaner.parse_numeric(v)
             return int(n) if n else 0
 
-        margin_balance = to_int(row[4])
-        margin_prev = to_int(row[3])
-        short_balance = to_int(row[9])
-        short_prev = to_int(row[8])
+        margin_prev = to_int(row[2])
+        margin_balance = to_int(row[6])
+        short_prev = to_int(row[10])
+        short_balance = to_int(row[14])
 
         return {
             "date": trade_date,
             "stock_id": stock_id,
             "margin_balance": margin_balance,
             "margin_change": margin_balance - margin_prev,
-            "margin_limit": to_int(row[5]),
+            "margin_limit": to_int(row[9]),
             "short_balance": short_balance,
             "short_change": short_balance - short_prev,
-            "short_limit": to_int(row[10]),
-            "offset": to_int(row[12]) if len(row) > 12 else 0,
+            "short_limit": to_int(row[17]),
+            "offset": to_int(row[18]) if len(row) > 18 else 0,
         }

@@ -15,7 +15,7 @@ class MarginTradingCrawler(BaseCrawler):
         today = self.target_date.strftime("%Y%m%d")
         data = await self._fetch_json(
             self.BASE_URL,
-            params={"date": today, "selectType": "MS"},
+            params={"date": today, "selectType": "ALL"},
         )
 
         if data.get("stat") != "OK":
@@ -46,19 +46,19 @@ class MarginTradingCrawler(BaseCrawler):
             n = DataCleaner.parse_numeric(v)
             return int(n) if n else 0
 
-        margin_balance = to_int(row[5])
-        margin_prev = margin_balance - (to_int(row[2]) - to_int(row[3]) - to_int(row[4]))
-        short_balance = to_int(row[10])
-        short_prev = short_balance - (to_int(row[7]) - to_int(row[8]) - to_int(row[9]))
+        margin_prev = to_int(row[5])
+        margin_balance = to_int(row[6])
+        short_prev = to_int(row[11])
+        short_balance = to_int(row[12])
 
         return {
             "date": trade_date,
             "stock_id": stock_id,
             "margin_balance": margin_balance,
             "margin_change": margin_balance - margin_prev,
-            "margin_limit": to_int(row[6]),
+            "margin_limit": to_int(row[7]),
             "short_balance": short_balance,
             "short_change": short_balance - short_prev,
-            "short_limit": to_int(row[11]),
-            "offset": to_int(row[12]),
+            "short_limit": to_int(row[13]),
+            "offset": to_int(row[14]),
         }
