@@ -4,6 +4,7 @@ from loguru import logger
 from config import settings
 from monitor.logger import setup_logger
 from scheduler.jobs import start_scheduler
+from scheduler.trigger import listen_for_triggers
 from pipeline.redis_publisher import publisher
 
 
@@ -15,6 +16,7 @@ async def main() -> None:
     logger.info("Redis Publisher connected")
 
     scheduler = await start_scheduler()
+    trigger_task = asyncio.create_task(listen_for_triggers())
 
     loop = asyncio.get_event_loop()
     stop_event = asyncio.Event()
@@ -22,6 +24,7 @@ async def main() -> None:
     def _shutdown(sig: signal.Signals) -> None:
         logger.info(f"Received signal {sig.name}, shutting down...")
         scheduler.shutdown(wait=False)
+        trigger_task.cancel()
         stop_event.set()
 
     for sig in (signal.SIGINT, signal.SIGTERM):

@@ -8,6 +8,7 @@ import { InstitutionalModule } from '@/institutional/institutional.module';
 import { MarginModule } from '@/margin/margin.module';
 import { ScreenerModule } from '@/screener/screener.module';
 import { NewsModule } from '@/news/news.module';
+import { AdminModule } from '@/admin/admin.module';
 import { HealthController } from '@/common/health/health.controller';
 
 @Module({
@@ -21,6 +22,7 @@ import { HealthController } from '@/common/health/health.controller';
     MarginModule,
     ScreenerModule,
     NewsModule,
+    AdminModule,
   ],
   controllers: [HealthController],
 })

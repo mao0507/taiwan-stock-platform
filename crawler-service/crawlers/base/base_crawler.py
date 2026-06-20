@@ -35,7 +35,7 @@ class BaseCrawler(ABC):
     async def crawl(self) -> int:
         ...
 
-    async def run(self) -> None:
+    async def run(self) -> int:
         start_time = time.monotonic()
         logger.info(f"[{self.crawler_name}] Starting...")
 
@@ -53,6 +53,7 @@ class BaseCrawler(ABC):
                 )
             alert_manager.record_success(self.crawler_name)
             logger.success(f"[{self.crawler_name}] Done. {count} records in {duration_ms}ms")
+            return count
 
         except Exception as e:
             duration_ms = int((time.monotonic() - start_time) * 1000)

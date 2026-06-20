@@ -1,0 +1,25 @@
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { AdminService } from './admin.service';
+import { CrawlerLogDto, TriggerCrawlerDto, TriggerCrawlerResultDto } from './dto/crawler-log.dto';
+
+@ApiTags('管理後台')
+@Controller('api/admin')
+export class AdminController {
+  constructor(private readonly service: AdminService) {}
+
+  @Get('crawler-logs')
+  @ApiOperation({ summary: 'Crawler 執行紀錄', description: '依執行時間倒序列出 crawler_logs。' })
+  @ApiResponse({ status: 200, type: [CrawlerLogDto] })
+  getCrawlerLogs(@Query('limit') limit?: string): Promise<CrawlerLogDto[]> {
+    const n = Math.min(Number(limit) || 50, 200);
+    return this.service.getCrawlerLogs(n);
+  }
+
+  @Post('trigger-crawler')
+  @ApiOperation({ summary: '手動觸發 Crawler', description: '透過 Redis 通知 crawler-service 立即執行指定 crawler，等待結果。' })
+  @ApiResponse({ status: 200, type: TriggerCrawlerResultDto })
+  triggerCrawler(@Body() dto: TriggerCrawlerDto): Promise<TriggerCrawlerResultDto> {
+    return this.service.triggerCrawler(dto.crawlerName);
+  }
+}
