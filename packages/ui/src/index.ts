@@ -23,3 +23,6 @@ export { default as GoogleLoginButton } from './components/auth/GoogleLoginButto
 export { default as UserAvatar } from './components/auth/UserAvatar.vue'
 
 export { cn } from './lib/utils'
+
+export { useStaggerIn } from './composables/useStaggerIn'
+export { useCountUp } from './composables/useCountUp'

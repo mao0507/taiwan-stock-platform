@@ -6,10 +6,12 @@ import { screenerFilterSchema } from '@taiwan-stock/zod-schemas'
 import type { ScreenerResult, Market } from '@taiwan-stock/types'
 import {
   DataTable, AppInput, AppSelect, AppButton,
-  ChangePercent, LoadingSkeleton, EmptyState,
+  ChangePercent, LoadingSkeleton, EmptyState, useStaggerIn,
 } from '@taiwan-stock/ui'
 
 const router = useRouter()
+const rootEl = ref<HTMLElement>()
+useStaggerIn(rootEl, '.card')
 
 const results = ref<ScreenerResult[]>([])
 const total = ref(0)
@@ -146,7 +148,10 @@ function fmtAmt(v: number | null): string {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div
+    ref="rootEl"
+    class="space-y-6"
+  >
     <div class="flex items-center justify-between">
       <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
         選股篩選器

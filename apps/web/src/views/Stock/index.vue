@@ -8,7 +8,7 @@ import { useAuthStore } from '@/stores/auth.store'
 import { KLineChart, VolumeChart, InstitutionalChart, MarginChart } from '@taiwan-stock/charts'
 import {
   StockPriceTag, DataTable, LoadingSkeleton,
-  NewsFeed, AppButton,
+  NewsFeed, AppButton, useStaggerIn,
 } from '@taiwan-stock/ui'
 
 type Interval = 'daily' | 'weekly' | 'monthly'
@@ -17,6 +17,8 @@ type InstType = 'foreign' | 'trust' | 'dealer' | 'total'
 
 const route = useRoute()
 const stockId = computed(() => route.params['id'] as string)
+const rootEl = ref<HTMLElement>()
+useStaggerIn(rootEl, '.card')
 
 const stockStore = useStockStore()
 const watchlistStore = useWatchlistStore()
@@ -99,7 +101,10 @@ const tabs: { key: TabKey; label: string }[] = [
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div
+    ref="rootEl"
+    class="space-y-4"
+  >
     <!-- 股票頭部 -->
     <div v-if="isLoading && !currentStock">
       <LoadingSkeleton type="card" />

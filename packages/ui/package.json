@@ -9,14 +9,15 @@
     "type-check": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@taiwan-stock/api-client": "workspace:*",
+    "@taiwan-stock/types": "workspace:*",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",
+    "gsap": "^3.15.0",
     "lucide-vue-next": "^0.378.0",
     "radix-vue": "^1.9.0",
     "tailwind-merge": "^2.3.0",
-    "vue": "^3.4.0",
-    "@taiwan-stock/types": "workspace:*",
-    "@taiwan-stock/api-client": "workspace:*"
+    "vue": "^3.4.0"
   },
   "devDependencies": {
     "@taiwan-stock/tailwind-config": "workspace:*",

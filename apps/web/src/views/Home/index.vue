@@ -3,14 +3,22 @@ import { ref, computed, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useMarketStore } from '@/stores/market.store'
 import { IndexLineChart, HeatmapChart } from '@taiwan-stock/charts'
-import { NewsFeed, LoadingSkeleton } from '@taiwan-stock/ui'
+import { NewsFeed, LoadingSkeleton, useStaggerIn, useCountUp } from '@taiwan-stock/ui'
 
 type Period = '1M' | '3M' | '6M' | '1Y'
 
 const marketStore = useMarketStore()
 const { overview, heatmapData, historyData, isLoading } = storeToRefs(marketStore)
 
+const rootEl = ref<HTMLElement>()
+useStaggerIn(rootEl, '.card')
+
 const period = ref<Period>('3M')
+
+const taiexCloseDisplay = useCountUp(computed(() => overview.value?.taiexClose ?? 0), 2)
+const totalValueDisplay = useCountUp(computed(() => overview.value?.totalValue ?? 0))
+const upCountDisplay = useCountUp(computed(() => overview.value?.upCount ?? 0))
+const downCountDisplay = useCountUp(computed(() => overview.value?.downCount ?? 0))
 
 onMounted(async () => {
   await Promise.all([
@@ -49,7 +57,10 @@ function fmtValue(v: number): string {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div
+    ref="rootEl"
+    class="space-y-6"
+  >
     <div class="flex items-center justify-between">
       <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
         大盤總覽
@@ -70,7 +81,7 @@ function fmtValue(v: number): string {
           加權指數
         </div>
         <div class="mt-1 font-mono text-2xl font-bold text-gray-900">
-          {{ overview.taiexClose.toLocaleString() }}
+          {{ taiexCloseDisplay.toLocaleString() }}
         </div>
         <div
           class="mt-0.5 text-sm font-semibold"
@@ -86,7 +97,7 @@ function fmtValue(v: number): string {
           成交值
         </div>
         <div class="mt-1 font-mono text-xl font-bold text-gray-900">
-          {{ fmtValue(overview.totalValue) }}
+          {{ fmtValue(totalValueDisplay) }}
         </div>
       </div>
 
@@ -95,7 +106,7 @@ function fmtValue(v: number): string {
           上漲
         </div>
         <div class="mt-1 font-mono text-xl font-bold text-up">
-          {{ overview.upCount.toLocaleString() }}
+          {{ upCountDisplay.toLocaleString() }}
         </div>
         <div class="mt-0.5 text-xs text-gray-400">
           漲停 {{ overview.limitUpCount }}
@@ -107,7 +118,7 @@ function fmtValue(v: number): string {
           下跌
         </div>
         <div class="mt-1 font-mono text-xl font-bold text-down">
-          {{ overview.downCount.toLocaleString() }}
+          {{ downCountDisplay.toLocaleString() }}
         </div>
         <div class="mt-0.5 text-xs text-gray-400">
           跌停 {{ overview.limitDownCount }}
@@ -128,7 +139,7 @@ function fmtValue(v: number): string {
       <div class="flex h-3 w-full overflow-hidden rounded-full">
         <div
           :style="{ width: `${upDownStats.upPct}%` }"
-          class="bg-up"
+          class="bg-up transition-[width] duration-700 ease-out"
         />
         <div
           :style="{ width: `${upDownStats.flatPct}%` }"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useWatchlistStore } from '@/stores/watchlist.store'
@@ -7,12 +7,20 @@ import { stockApi } from '@taiwan-stock/api-client'
 import type { WatchlistItem, StockLatestQuote, NewsItem } from '@taiwan-stock/types'
 import {
   StockPriceTag, AppButton, AppModal, AppInput,
-  LoadingSkeleton, EmptyState, NewsCard,
+  LoadingSkeleton, EmptyState, NewsCard, useStaggerIn,
 } from '@taiwan-stock/ui'
+import gsap from 'gsap'
+import { Flip } from 'gsap/Flip'
+
+gsap.registerPlugin(Flip)
 
 const router = useRouter()
 const watchlistStore = useWatchlistStore()
 const { watchlist, isLoading } = storeToRefs(watchlistStore)
+
+const rootEl = ref<HTMLElement>()
+const listEl = ref<HTMLElement>()
+useStaggerIn(rootEl, '.watchlist-card')
 
 const quotesMap = ref<Record<string, StockLatestQuote>>({})
 const newsMap = ref<Record<string, NewsItem | null>>({})
@@ -58,6 +66,9 @@ async function loadQuotesAndNews(): Promise<void> {
 async function confirmRemove(): Promise<void> {
   if (!removeTarget.value) return
   removeLoading.value = true
+  const state = listEl.value
+    ? Flip.getState(listEl.value.querySelectorAll('.watchlist-card'))
+    : null
   try {
     const id = removeTarget.value
     await watchlistStore.remove(id)
@@ -66,6 +77,8 @@ async function confirmRemove(): Promise<void> {
     quotesMap.value = restQ
     newsMap.value = restN
     removeTarget.value = null
+    await nextTick()
+    if (state) Flip.from(state, { duration: 0.4, ease: 'power2.inOut', absolute: true })
   } catch {
     alert('移除失敗，請稍後再試')
   } finally {
@@ -97,7 +110,10 @@ function goToStock(id: string): void {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div
+    ref="rootEl"
+    class="space-y-6"
+  >
     <div class="flex items-center justify-between">
       <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
         自選股
@@ -135,12 +151,13 @@ function goToStock(id: string): void {
 
     <div
       v-else
+      ref="listEl"
       class="space-y-4"
     >
       <div
         v-for="item in watchlist"
         :key="item.stockId"
-        class="card p-0 transition-shadow hover:shadow-md"
+        class="watchlist-card card p-0 transition-shadow hover:shadow-md"
       >
         <div class="flex items-center gap-3 border-b border-gray-50 p-4">
           <div
@@ -171,14 +188,30 @@ function goToStock(id: string): void {
               title="編輯備註"
               @click="openEdit(item)"
             >
-              ✏️
+              <svg
+                class="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              ><path d="M17 3a2.83 2.83 0 114 4L7.5 20.5 2 22l1.5-5.5z" /></svg>
             </button>
             <button
               class="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-500"
               title="移除"
               @click="removeTarget = item.stockId"
             >
-              🗑️
+              <svg
+                class="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              ><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0l-1 14a2 2 0 01-2 2H7a2 2 0 01-2-2L4 6h16z" /></svg>
             </button>
           </div>
         </div>

@@ -4,8 +4,11 @@ import { useRouter } from 'vue-router'
 import { stockApi } from '@taiwan-stock/api-client'
 import type { MarginRankingItem, HighRatioItem, Market } from '@taiwan-stock/types'
 import {
-  DataTable, AppSelect, LoadingSkeleton, EmptyState,
+  DataTable, AppSelect, LoadingSkeleton, EmptyState, useStaggerIn,
 } from '@taiwan-stock/ui'
+
+const rootEl = ref<HTMLElement>()
+useStaggerIn(rootEl, '.card')
 
 const rankingData = ref<MarginRankingItem[]>([])
 const rankingLoading = ref(false)
@@ -99,7 +102,10 @@ function fmtChange(v: number): string {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div
+    ref="rootEl"
+    class="space-y-6"
+  >
     <div class="flex items-center justify-between">
       <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
         融資融券

@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
+import { useStaggerIn } from '@taiwan-stock/ui'
+
+const rootEl = ref<HTMLElement>()
+useStaggerIn(rootEl, 'tbody tr', { y: 6, stagger: 0.03 })
 
 interface AdminUser {
   id: string
@@ -58,7 +62,10 @@ function providerLabel(p: string): string {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div
+    ref="rootEl"
+    class="space-y-4"
+  >
     <div class="flex items-center gap-3">
       <input
         v-model="searchQuery"

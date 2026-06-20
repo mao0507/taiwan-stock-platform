@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { onMounted, computed } from 'vue'
+import { onMounted, computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAdminStore } from '@/stores/admin.store'
+import { useStaggerIn, useCountUp } from '@taiwan-stock/ui'
 
 const adminStore = useAdminStore()
 const { services, todayLogs, isLoading } = storeToRefs(adminStore)
+
+const rootEl = ref<HTMLElement>()
+useStaggerIn(rootEl, '.card, .stat-card')
 
 onMounted(() => {
   void adminStore.checkServices()
@@ -17,6 +21,13 @@ const todaySummary = computed(() => {
   const totalRecords = todayLogs.value.reduce((s, l) => s + (l.recordsCount ?? 0), 0)
   return { success, failed, totalRecords }
 })
+
+const successCount = computed(() => todaySummary.value.success)
+const failedCount = computed(() => todaySummary.value.failed)
+const recordsCount = computed(() => todaySummary.value.totalRecords)
+const successDisplay = useCountUp(successCount)
+const failedDisplay = useCountUp(failedCount)
+const recordsDisplay = useCountUp(recordsCount)
 
 const statusBadge: Record<string, string> = {
   success: 'badge-ok',
@@ -32,7 +43,10 @@ const statusLabel: Record<string, string> = {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div
+    ref="rootEl"
+    class="space-y-6"
+  >
     <section>
       <h2 class="mb-3 font-display text-xs font-bold uppercase tracking-wide text-gray-500">
         服務狀態
@@ -77,15 +91,15 @@ const statusLabel: Record<string, string> = {
       <div class="grid grid-cols-3 gap-3">
         <div class="stat-card items-center text-center">
           <span class="stat-label">成功執行</span>
-          <span class="stat-value text-down">{{ todaySummary.success }}</span>
+          <span class="stat-value text-down">{{ successDisplay }}</span>
         </div>
         <div class="stat-card items-center text-center">
           <span class="stat-label">執行失敗</span>
-          <span :class="['stat-value', todaySummary.failed > 0 ? 'text-up' : 'text-gray-500']">{{ todaySummary.failed }}</span>
+          <span :class="['stat-value', todaySummary.failed > 0 ? 'text-up' : 'text-gray-500']">{{ failedDisplay }}</span>
         </div>
         <div class="stat-card items-center text-center">
           <span class="stat-label">寫入筆數</span>
-          <span class="stat-value text-brand-blue">{{ todaySummary.totalRecords.toLocaleString() }}</span>
+          <span class="stat-value text-brand-blue">{{ recordsDisplay.toLocaleString() }}</span>
         </div>
       </div>
     </section>

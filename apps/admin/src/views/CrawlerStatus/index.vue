@@ -3,6 +3,10 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import axios from 'axios'
 import { useECharts, STOCK_COLORS } from '@taiwan-stock/charts'
 import type { ECOption } from '@taiwan-stock/charts'
+import { useStaggerIn } from '@taiwan-stock/ui'
+
+const rootEl = ref<HTMLElement>()
+useStaggerIn(rootEl, 'section')
 
 interface CrawlerLog {
   id: number
@@ -244,7 +248,10 @@ function relativeTime(dateStr: string | null): string {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div
+    ref="rootEl"
+    class="space-y-6"
+  >
     <div
       v-if="triggerResult"
       :class="['flex items-center justify-between rounded-lg p-3 text-sm', triggerResult.success ? 'bg-down/10 text-down' : 'bg-up/10 text-up']"

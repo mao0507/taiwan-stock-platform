@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import axios from 'axios'
+import { useStaggerIn } from '@taiwan-stock/ui'
+
+const rootEl = ref<HTMLElement>()
+useStaggerIn(rootEl, '.card')
 
 interface TableHealth {
   tableName: string
@@ -58,7 +62,10 @@ function daysBehind(latest: string | null, expected: string): number {
 </script>
 
 <template>
-  <div class="space-y-6">
+  <div
+    ref="rootEl"
+    class="space-y-6"
+  >
     <div class="flex justify-end">
       <button
         class="btn-ghost text-xs"
