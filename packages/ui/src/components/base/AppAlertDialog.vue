@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {
   AlertDialogRoot, AlertDialogPortal, AlertDialogOverlay, AlertDialogContent,
-  AlertDialogTitle, AlertDialogDescription, AlertDialogAction, AlertDialogCancel,
+  AlertDialogTitle, AlertDialogDescription,
 } from 'radix-vue'
 import { cn } from '../../lib/utils'
 
@@ -59,7 +59,8 @@ function onUpdateOpen(value: boolean): void {
         </div>
 
         <div class="mt-6 flex justify-end gap-2">
-          <AlertDialogCancel
+          <button
+            type="button"
             :class="cn(
               'rounded-lg px-4 py-2 text-sm font-medium transition-colors',
               variant === 'dark'
@@ -69,8 +70,9 @@ function onUpdateOpen(value: boolean): void {
             @click="emit('cancel')"
           >
             {{ cancelText }}
-          </AlertDialogCancel>
-          <AlertDialogAction
+          </button>
+          <button
+            type="button"
             :class="cn(
               'rounded-lg px-4 py-2 text-sm font-medium text-white transition-colors',
               danger ? 'bg-red-500 hover:bg-red-600' : 'bg-up hover:bg-up/90',
@@ -78,7 +80,7 @@ function onUpdateOpen(value: boolean): void {
             @click="emit('confirm')"
           >
             {{ confirmText }}
-          </AlertDialogAction>
+          </button>
         </div>
       </AlertDialogContent>
     </AlertDialogPortal>
