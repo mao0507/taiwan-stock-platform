@@ -1,7 +1,12 @@
 import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
-import { CrawlerLogDto, TriggerCrawlerDto, TriggerCrawlerResultDto } from './dto/crawler-log.dto';
+import {
+  CrawlerLogQueryDto,
+  PaginatedCrawlerLogDto,
+  TriggerCrawlerDto,
+  TriggerCrawlerResultDto,
+} from './dto/crawler-log.dto';
 
 @ApiTags('管理後台')
 @Controller('api/admin')
@@ -9,11 +14,13 @@ export class AdminController {
   constructor(private readonly service: AdminService) {}
 
   @Get('crawler-logs')
-  @ApiOperation({ summary: 'Crawler 執行紀錄', description: '依執行時間倒序列出 crawler_logs。' })
-  @ApiResponse({ status: 200, type: [CrawlerLogDto] })
-  getCrawlerLogs(@Query('limit') limit?: string): Promise<CrawlerLogDto[]> {
-    const n = Math.min(Number(limit) || 50, 200);
-    return this.service.getCrawlerLogs(n);
+  @ApiOperation({
+    summary: 'Crawler 執行紀錄',
+    description: '依執行時間倒序列出 crawler_logs，支援依 crawler 名稱、狀態、時間區間篩選與分頁。',
+  })
+  @ApiResponse({ status: 200, type: PaginatedCrawlerLogDto })
+  getCrawlerLogs(@Query() query: CrawlerLogQueryDto): Promise<PaginatedCrawlerLogDto> {
+    return this.service.getCrawlerLogs(query);
   }
 
   @Post('trigger-crawler')

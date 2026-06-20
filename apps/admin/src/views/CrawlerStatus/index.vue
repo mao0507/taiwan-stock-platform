@@ -21,11 +21,30 @@ interface CrawlerSummary {
   lastRecords: number | null
 }
 
-const logs = ref<CrawlerLog[]>([])
+interface PaginatedCrawlerLogs {
+  items: CrawlerLog[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+const summaryLogs = ref<CrawlerLog[]>([])
 const summaries = ref<CrawlerSummary[]>([])
 const isLoading = ref(false)
 const triggerLoading = ref<string | null>(null)
 const triggerResult = ref<{ crawler: string; success: boolean; message: string } | null>(null)
+
+const logs = ref<CrawlerLog[]>([])
+const logTotal = ref(0)
+const logPage = ref(1)
+const logPageSize = 20
+const filterCrawler = ref('')
+const filterStatus = ref('')
+const filterFrom = ref('')
+const filterTo = ref('')
+const isLogsLoading = ref(false)
+
+const logTotalPages = computed(() => Math.max(1, Math.ceil(logTotal.value / logPageSize)))
 
 const { chartContainer, setOption, isReady } = useECharts()
 
@@ -39,14 +58,16 @@ const KNOWN_CRAWLERS = [
   'MoneyDJNewsCrawler', 'TWSeAnnouncementCrawler',
 ]
 
-async function fetchData(): Promise<void> {
+async function fetchSummaries(): Promise<void> {
   isLoading.value = true
   try {
-    const { data } = await axios.get<CrawlerLog[]>('/api/admin/crawler-logs?limit=50')
-    logs.value = data
+    const { data } = await axios.get<PaginatedCrawlerLogs>('/api/admin/crawler-logs', {
+      params: { pageSize: 100, page: 1 },
+    })
+    summaryLogs.value = data.items
 
     const latestMap = new Map<string, CrawlerLog>()
-    for (const log of data) {
+    for (const log of data.items) {
       if (!latestMap.has(log.crawlerName)) {
         latestMap.set(log.crawlerName, log)
       }
@@ -73,6 +94,53 @@ async function fetchData(): Promise<void> {
   }
 }
 
+async function fetchLogs(): Promise<void> {
+  isLogsLoading.value = true
+  try {
+    const { data } = await axios.get<PaginatedCrawlerLogs>('/api/admin/crawler-logs', {
+      params: {
+        page: logPage.value,
+        pageSize: logPageSize,
+        crawlerName: filterCrawler.value || undefined,
+        status: filterStatus.value || undefined,
+        from: filterFrom.value ? `${filterFrom.value}T00:00:00` : undefined,
+        to: filterTo.value ? `${filterTo.value}T23:59:59` : undefined,
+      },
+    })
+    logs.value = data.items
+    logTotal.value = data.total
+  } catch {
+    logs.value = []
+    logTotal.value = 0
+  } finally {
+    isLogsLoading.value = false
+  }
+}
+
+async function fetchData(): Promise<void> {
+  await Promise.all([fetchSummaries(), fetchLogs()])
+}
+
+function applyFilters(): void {
+  logPage.value = 1
+  void fetchLogs()
+}
+
+function resetFilters(): void {
+  filterCrawler.value = ''
+  filterStatus.value = ''
+  filterFrom.value = ''
+  filterTo.value = ''
+  logPage.value = 1
+  void fetchLogs()
+}
+
+function goToPage(page: number): void {
+  if (page < 1 || page > logTotalPages.value) return
+  logPage.value = page
+  void fetchLogs()
+}
+
 async function triggerCrawler(crawlerName: string): Promise<void> {
   if (triggerLoading.value) return
   if (!confirm(`確定要手動執行 ${crawlerName}？`)) return
@@ -91,7 +159,7 @@ async function triggerCrawler(crawlerName: string): Promise<void> {
 }
 
 const failureChartOption = computed((): ECOption => {
-  if (!logs.value.length) return {}
+  if (!summaryLogs.value.length) return {}
 
   const last7Days: string[] = []
   for (let i = 6; i >= 0; i--) {
@@ -101,7 +169,7 @@ const failureChartOption = computed((): ECOption => {
   }
 
   const failureByDay = last7Days.map(date => {
-    const dayLogs = logs.value.filter(l => l.runAt.startsWith(date))
+    const dayLogs = summaryLogs.value.filter(l => l.runAt.startsWith(date))
     return dayLogs.filter(l => l.status === 'failed').length
   })
 
@@ -142,7 +210,7 @@ const failureChartOption = computed((): ECOption => {
   }
 })
 
-watch([isReady, () => logs.value.length], ([ready]) => {
+watch([isReady, () => summaryLogs.value.length], ([ready]) => {
   if (ready) setOption(failureChartOption.value, true)
 })
 
@@ -266,15 +334,93 @@ function relativeTime(dateStr: string | null): string {
     <section>
       <div class="mb-3 flex items-center justify-between">
         <h2 class="text-xs font-bold uppercase tracking-wide text-gray-500">
-          最近執行紀錄
+          執行記錄查詢
         </h2>
         <button
           class="text-xs text-gray-500 hover:text-white"
-          @click="void fetchData()"
+          @click="void fetchLogs()"
         >
           ↻ 刷新
         </button>
       </div>
+
+      <div class="mb-3 flex flex-wrap items-end gap-3 rounded-xl border border-white/10 bg-gray-900 p-3">
+        <div class="flex flex-col gap-1">
+          <label class="text-[10px] text-gray-500">爬蟲</label>
+          <select
+            v-model="filterCrawler"
+            class="rounded border border-white/10 bg-gray-800 px-2 py-1.5 text-xs text-gray-200"
+          >
+            <option value="">
+              全部
+            </option>
+            <option
+              v-for="name in KNOWN_CRAWLERS"
+              :key="name"
+              :value="name"
+            >
+              {{ name }}
+            </option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-[10px] text-gray-500">狀態</label>
+          <select
+            v-model="filterStatus"
+            class="rounded border border-white/10 bg-gray-800 px-2 py-1.5 text-xs text-gray-200"
+          >
+            <option value="">
+              全部
+            </option>
+            <option value="success">
+              成功
+            </option>
+            <option value="failed">
+              失敗
+            </option>
+            <option value="partial">
+              部分
+            </option>
+          </select>
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-[10px] text-gray-500">起始日期</label>
+          <input
+            v-model="filterFrom"
+            type="date"
+            class="rounded border border-white/10 bg-gray-800 px-2 py-1.5 text-xs text-gray-200"
+          >
+        </div>
+
+        <div class="flex flex-col gap-1">
+          <label class="text-[10px] text-gray-500">結束日期</label>
+          <input
+            v-model="filterTo"
+            type="date"
+            class="rounded border border-white/10 bg-gray-800 px-2 py-1.5 text-xs text-gray-200"
+          >
+        </div>
+
+        <button
+          class="rounded bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"
+          @click="applyFilters"
+        >
+          查詢
+        </button>
+        <button
+          class="rounded border border-white/10 px-3 py-1.5 text-xs text-gray-400 hover:bg-white/10"
+          @click="resetFilters"
+        >
+          清除篩選
+        </button>
+
+        <span class="ml-auto text-xs text-gray-500">
+          共 {{ logTotal.toLocaleString() }} 筆
+        </span>
+      </div>
+
       <div class="rounded-xl border border-white/10 bg-gray-900 overflow-hidden">
         <table class="w-full text-xs">
           <thead>
@@ -297,28 +443,40 @@ function relativeTime(dateStr: string | null): string {
             </tr>
           </thead>
           <tbody>
-            <tr
+            <template
               v-for="log in logs"
               :key="log.id"
-              class="border-b border-white/5 hover:bg-white/5"
             >
-              <td class="px-4 py-2 font-mono text-gray-300">
-                {{ log.crawlerName }}
-              </td>
-              <td class="px-4 py-2 font-mono text-gray-400">
-                {{ new Date(log.runAt).toLocaleString('zh-TW') }}
-              </td>
-              <td class="px-4 py-2 text-center">
-                <span :class="['font-semibold', statusColor(log.status)]">{{ statusLabel(log.status) }}</span>
-              </td>
-              <td class="px-4 py-2 text-right font-mono text-gray-300">
-                {{ log.recordsCount?.toLocaleString() ?? '—' }}
-              </td>
-              <td class="px-4 py-2 text-right font-mono text-gray-400">
-                {{ log.durationMs ? `${(log.durationMs / 1000).toFixed(1)}s` : '—' }}
-              </td>
-            </tr>
-            <tr v-if="!logs.length">
+              <tr class="border-b border-white/5 hover:bg-white/5">
+                <td class="px-4 py-2 font-mono text-gray-300">
+                  {{ log.crawlerName }}
+                </td>
+                <td class="px-4 py-2 font-mono text-gray-400">
+                  {{ new Date(log.runAt).toLocaleString('zh-TW') }}
+                </td>
+                <td class="px-4 py-2 text-center">
+                  <span :class="['font-semibold', statusColor(log.status)]">{{ statusLabel(log.status) }}</span>
+                </td>
+                <td class="px-4 py-2 text-right font-mono text-gray-300">
+                  {{ log.recordsCount?.toLocaleString() ?? '—' }}
+                </td>
+                <td class="px-4 py-2 text-right font-mono text-gray-400">
+                  {{ log.durationMs ? `${(log.durationMs / 1000).toFixed(1)}s` : '—' }}
+                </td>
+              </tr>
+              <tr
+                v-if="log.errorMessage"
+                class="border-b border-white/5 bg-red-950/30"
+              >
+                <td
+                  colspan="5"
+                  class="px-4 py-1.5 font-mono text-[11px] text-red-400"
+                >
+                  ⚠ {{ log.errorMessage }}
+                </td>
+              </tr>
+            </template>
+            <tr v-if="!isLogsLoading && !logs.length">
               <td
                 colspan="5"
                 class="py-8 text-center text-gray-600"
@@ -326,8 +484,50 @@ function relativeTime(dateStr: string | null): string {
                 無執行紀錄
               </td>
             </tr>
+            <tr v-if="isLogsLoading">
+              <td
+                colspan="5"
+                class="py-8 text-center text-gray-600"
+              >
+                載入中…
+              </td>
+            </tr>
           </tbody>
         </table>
+
+        <div class="flex items-center justify-between border-t border-white/10 px-4 py-2 text-xs text-gray-500">
+          <span>第 {{ logPage }} / {{ logTotalPages }} 頁</span>
+          <div class="flex gap-1">
+            <button
+              class="rounded px-2 py-1 hover:bg-white/10 hover:text-white disabled:opacity-30"
+              :disabled="logPage <= 1"
+              @click="goToPage(1)"
+            >
+              «
+            </button>
+            <button
+              class="rounded px-2 py-1 hover:bg-white/10 hover:text-white disabled:opacity-30"
+              :disabled="logPage <= 1"
+              @click="goToPage(logPage - 1)"
+            >
+              ‹ 上一頁
+            </button>
+            <button
+              class="rounded px-2 py-1 hover:bg-white/10 hover:text-white disabled:opacity-30"
+              :disabled="logPage >= logTotalPages"
+              @click="goToPage(logPage + 1)"
+            >
+              下一頁 ›
+            </button>
+            <button
+              class="rounded px-2 py-1 hover:bg-white/10 hover:text-white disabled:opacity-30"
+              :disabled="logPage >= logTotalPages"
+              @click="goToPage(logTotalPages)"
+            >
+              »
+            </button>
+          </div>
+        </div>
       </div>
     </section>
   </div>

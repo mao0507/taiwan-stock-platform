@@ -1,5 +1,57 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNotEmpty } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsString, IsNotEmpty, IsOptional, IsDateString, IsEnum, IsInt, Min, Max } from 'class-validator';
+import { Type } from 'class-transformer';
+
+export class CrawlerLogQueryDto {
+  @ApiPropertyOptional({ description: 'crawler 名稱，未指定則查全部' })
+  @IsOptional()
+  @IsString()
+  crawlerName?: string;
+
+  @ApiPropertyOptional({ enum: ['success', 'failed', 'partial'] })
+  @IsOptional()
+  @IsEnum(['success', 'failed', 'partial'])
+  status?: 'success' | 'failed' | 'partial';
+
+  @ApiPropertyOptional({ description: 'ISO datetime，查詢起始時間（含）' })
+  @IsOptional()
+  @IsDateString()
+  from?: string;
+
+  @ApiPropertyOptional({ description: 'ISO datetime，查詢結束時間（含）' })
+  @IsOptional()
+  @IsDateString()
+  to?: string;
+
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number = 1;
+
+  @ApiPropertyOptional({ default: 20, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  pageSize?: number = 20;
+}
+
+export class PaginatedCrawlerLogDto {
+  @ApiProperty({ type: () => [CrawlerLogDto] })
+  items: CrawlerLogDto[];
+
+  @ApiProperty()
+  total: number;
+
+  @ApiProperty()
+  page: number;
+
+  @ApiProperty()
+  pageSize: number;
+}
 
 export class CrawlerLogDto {
   @ApiProperty()
