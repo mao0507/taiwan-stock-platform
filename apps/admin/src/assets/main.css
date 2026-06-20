@@ -7,6 +7,7 @@
     @apply bg-gray-950 text-white;
     font-family: 'Noto Sans TC', sans-serif;
     -webkit-font-smoothing: antialiased;
+    color-scheme: dark;
   }
 
   ::-webkit-scrollbar {
@@ -82,7 +83,7 @@
   }
 
   .table-modern td {
-    @apply border-b border-white/5 px-3 py-2.5 text-gray-200;
+    @apply border-b border-white/5 px-3 py-2.5 align-middle text-gray-200;
   }
 
   .table-modern tbody tr {

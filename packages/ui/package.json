@@ -9,6 +9,7 @@
     "type-check": "vue-tsc --noEmit"
   },
   "dependencies": {
+    "@internationalized/date": "^3.12.2",
     "@taiwan-stock/api-client": "workspace:*",
     "@taiwan-stock/types": "workspace:*",
     "class-variance-authority": "^0.7.0",

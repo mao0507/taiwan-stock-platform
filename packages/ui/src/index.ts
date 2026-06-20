@@ -1,7 +1,9 @@
 export { default as AppButton } from './components/base/AppButton.vue'
 export { default as AppInput } from './components/base/AppInput.vue'
 export { default as AppSelect } from './components/base/AppSelect.vue'
+export { default as AppDatePicker } from './components/base/AppDatePicker.vue'
 export { default as AppModal } from './components/base/AppModal.vue'
+export { default as AppAlertDialog } from './components/base/AppAlertDialog.vue'
 export { default as AppPagination } from './components/base/AppPagination.vue'
 export { default as AppTooltip } from './components/base/AppTooltip.vue'
 

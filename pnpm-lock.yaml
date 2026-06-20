@@ -17,6 +17,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@internationalized/date':
+        specifier: ^3.12.2
+        version: 3.12.2
       '@taiwan-stock/charts':
         specifier: workspace:*
         version: link:../../packages/charts
@@ -308,6 +311,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@internationalized/date':
+        specifier: ^3.12.2
+        version: 3.12.2
       '@taiwan-stock/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
@@ -456,6 +462,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@internationalized/date':
+        specifier: ^3.12.2
+        version: 3.12.2
       '@taiwan-stock/api-client':
         specifier: workspace:*
         version: link:../api-client

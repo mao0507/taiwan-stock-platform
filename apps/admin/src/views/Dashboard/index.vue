@@ -123,9 +123,9 @@ const statusLabel: Record<string, string> = {
             <tr>
               <th>爬蟲</th>
               <th>時間</th>
-              <th class="text-center">狀態</th>
-              <th class="text-right">筆數</th>
-              <th class="text-right">耗時</th>
+              <th><div class="flex justify-center">狀態</div></th>
+              <th><div class="flex justify-end">筆數</div></th>
+              <th><div class="flex justify-end">耗時</div></th>
             </tr>
           </thead>
           <tbody>
@@ -137,8 +137,10 @@ const statusLabel: Record<string, string> = {
               <td class="font-mono text-xs text-gray-400">
                 {{ new Date(log.runAt).toLocaleTimeString('zh-TW') }}
               </td>
-              <td class="text-center">
-                <span :class="statusBadge[log.status]">{{ statusLabel[log.status] }}</span>
+              <td>
+                <div class="flex justify-center">
+                  <span :class="statusBadge[log.status]">{{ statusLabel[log.status] }}</span>
+                </div>
               </td>
               <td class="text-right font-mono text-xs">
                 {{ log.recordsCount?.toLocaleString() ?? '—' }}

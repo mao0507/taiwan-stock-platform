@@ -93,10 +93,10 @@ function providerLabel(p: string): string {
           <tr>
             <th>Email</th>
             <th>暱稱</th>
-            <th class="text-center">登入方式</th>
-            <th class="text-center">狀態</th>
+            <th><div class="flex justify-center">登入方式</div></th>
+            <th><div class="flex justify-center">狀態</div></th>
             <th>註冊時間</th>
-            <th class="text-center">操作</th>
+            <th><div class="flex justify-end">操作</div></th>
           </tr>
         </thead>
         <tbody>
@@ -107,30 +107,36 @@ function providerLabel(p: string): string {
           >
             <td>{{ user.email }}</td>
             <td class="text-gray-400">{{ user.nickname }}</td>
-            <td class="text-center">
-              <span class="badge bg-white/5 text-gray-400">
-                {{ providerLabel(user.authProvider) }}
-              </span>
+            <td>
+              <div class="flex justify-center">
+                <span class="badge bg-white/5 text-gray-400">
+                  {{ providerLabel(user.authProvider) }}
+                </span>
+              </div>
             </td>
-            <td class="text-center">
-              <span :class="user.isActive ? 'badge-ok' : 'badge bg-white/5 text-gray-600'">
-                {{ user.isActive ? '活躍' : '已停用' }}
-              </span>
+            <td>
+              <div class="flex justify-center">
+                <span :class="user.isActive ? 'badge-ok' : 'badge bg-white/5 text-gray-600'">
+                  {{ user.isActive ? '活躍' : '已停用' }}
+                </span>
+              </div>
             </td>
             <td class="font-mono text-xs text-gray-500">
               {{ new Date(user.createdAt).toLocaleDateString('zh-TW') }}
             </td>
-            <td class="text-center">
-              <button
-                :disabled="toggleLoading === user.id"
-                :class="[
-                  'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-30',
-                  user.isActive ? 'text-up hover:bg-up/10' : 'text-down hover:bg-down/10',
-                ]"
-                @click="toggleUserStatus(user.id, user.isActive)"
-              >
-                {{ toggleLoading === user.id ? '處理中' : user.isActive ? '停用' : '啟用' }}
-              </button>
+            <td>
+              <div class="flex justify-end">
+                <button
+                  :disabled="toggleLoading === user.id"
+                  :class="[
+                    'rounded-lg px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-30',
+                    user.isActive ? 'text-up hover:bg-up/10' : 'text-down hover:bg-down/10',
+                  ]"
+                  @click="toggleUserStatus(user.id, user.isActive)"
+                >
+                  {{ toggleLoading === user.id ? '處理中' : user.isActive ? '停用' : '啟用' }}
+                </button>
+              </div>
             </td>
           </tr>
           <tr v-if="!filteredUsers().length">

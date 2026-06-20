@@ -11,6 +11,7 @@
     "test:cov": "vitest run --coverage"
   },
   "dependencies": {
+    "@internationalized/date": "^3.12.2",
     "@taiwan-stock/charts": "workspace:*",
     "@taiwan-stock/ui": "workspace:*",
     "axios": "^1.7.0",

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import {
   SelectRoot, SelectTrigger, SelectValue, SelectIcon, SelectPortal,
   SelectContent, SelectViewport, SelectItem, SelectItemText, SelectItemIndicator,
@@ -18,22 +19,25 @@ interface Props {
   label?: string
   error?: string
   disabled?: boolean
+  variant?: 'light' | 'dark'
   class?: string
 }
 
-const props = withDefaults(defineProps<Props>(), { disabled: false })
+const props = withDefaults(defineProps<Props>(), { disabled: false, variant: 'light' })
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 
 function onUpdate(value: string | number): void {
   emit('update:modelValue', String(value))
 }
+
+const isDark = computed(() => props.variant === 'dark')
 </script>
 
 <template>
   <div class="flex flex-col gap-1">
     <label
       v-if="label"
-      class="text-sm font-medium text-gray-700"
+      :class="isDark ? 'text-sm font-medium text-gray-300' : 'text-sm font-medium text-gray-700'"
     >{{ label }}</label>
 
     <SelectRoot
@@ -43,16 +47,18 @@ function onUpdate(value: string | number): void {
     >
       <SelectTrigger
         :class="cn(
-          'flex h-10 w-full items-center justify-between rounded-lg border border-gray-200 bg-white px-3 text-sm',
-          'transition-colors outline-none focus:border-up focus:ring-2 focus:ring-up/20 data-[state=open]:border-up',
-          'disabled:cursor-not-allowed disabled:bg-gray-50',
+          'flex h-10 w-full items-center justify-between rounded-lg border px-3 text-sm transition-colors outline-none',
+          isDark
+            ? 'border-white/10 bg-white/5 text-white focus:border-up/60 data-[state=open]:border-up/60'
+            : 'border-gray-200 bg-white text-gray-900 focus:border-up focus:ring-2 focus:ring-up/20 data-[state=open]:border-up',
+          'disabled:cursor-not-allowed disabled:opacity-50',
           props.class,
         )"
       >
         <SelectValue :placeholder="placeholder ?? ''" />
         <SelectIcon as-child>
           <svg
-            class="h-4 w-4 text-gray-400 transition-transform data-[state=open]:rotate-180"
+            :class="['h-4 w-4 transition-transform data-[state=open]:rotate-180', isDark ? 'text-gray-500' : 'text-gray-400']"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -65,11 +71,14 @@ function onUpdate(value: string | number): void {
 
       <SelectPortal>
         <SelectContent
-          class="z-50 overflow-hidden rounded-xl2 border border-gray-100 bg-white shadow-soft animate-fade-up"
+          :class="cn(
+            'z-50 overflow-hidden rounded-xl2 border shadow-soft animate-fade-up',
+            isDark ? 'border-white/10 bg-gray-900' : 'border-gray-100 bg-white',
+          )"
           :side-offset="4"
           position="popper"
         >
-          <SelectScrollUpButton class="flex h-6 items-center justify-center text-gray-400">
+          <SelectScrollUpButton :class="['flex h-6 items-center justify-center', isDark ? 'text-gray-500' : 'text-gray-400']">
             ▲
           </SelectScrollUpButton>
           <SelectViewport class="p-1">
@@ -77,7 +86,12 @@ function onUpdate(value: string | number): void {
               v-for="opt in options"
               :key="opt.value"
               :value="String(opt.value)"
-              class="relative flex cursor-pointer select-none items-center justify-between rounded-lg px-3 py-2 text-sm text-gray-700 outline-none transition-colors data-[highlighted]:bg-up-soft data-[highlighted]:text-up data-[state=checked]:font-semibold data-[state=checked]:text-up"
+              :class="cn(
+                'relative flex cursor-pointer select-none items-center justify-between rounded-lg px-3 py-2 text-sm outline-none transition-colors',
+                isDark
+                  ? 'text-gray-300 data-[highlighted]:bg-up/10 data-[highlighted]:text-up data-[state=checked]:font-semibold data-[state=checked]:text-up'
+                  : 'text-gray-700 data-[highlighted]:bg-up-soft data-[highlighted]:text-up data-[state=checked]:font-semibold data-[state=checked]:text-up',
+              )"
             >
               <SelectItemText>{{ opt.label }}</SelectItemText>
               <SelectItemIndicator>
@@ -93,7 +107,7 @@ function onUpdate(value: string | number): void {
               </SelectItemIndicator>
             </SelectItem>
           </SelectViewport>
-          <SelectScrollDownButton class="flex h-6 items-center justify-center text-gray-400">
+          <SelectScrollDownButton :class="['flex h-6 items-center justify-center', isDark ? 'text-gray-500' : 'text-gray-400']">
             ▼
           </SelectScrollDownButton>
         </SelectContent>

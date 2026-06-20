@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import axios from 'axios'
 import { useECharts, STOCK_COLORS } from '@taiwan-stock/charts'
 import type { ECOption } from '@taiwan-stock/charts'
-import { useStaggerIn } from '@taiwan-stock/ui'
+import { useStaggerIn, AppSelect, AppDatePicker, AppAlertDialog } from '@taiwan-stock/ui'
 
 const rootEl = ref<HTMLElement>()
 useStaggerIn(rootEl, 'section')
@@ -60,6 +60,18 @@ const KNOWN_CRAWLERS = [
   'MarginTradingCrawler', 'MarginTradingTPEXCrawler', 'SectorCrawler',
   'MOPSNewsCrawler', 'CnyesNewsCrawler', 'YahooFinanceNewsCrawler',
   'MoneyDJNewsCrawler', 'TWSeAnnouncementCrawler',
+]
+
+const ALL_VALUE = 'ALL'
+const crawlerOptions = [
+  { label: '全部', value: ALL_VALUE },
+  ...KNOWN_CRAWLERS.map(name => ({ label: name, value: name })),
+]
+const statusOptions = [
+  { label: '全部', value: ALL_VALUE },
+  { label: '成功', value: 'success' },
+  { label: '失敗', value: 'failed' },
+  { label: '部分', value: 'partial' },
 ]
 
 async function fetchSummaries(): Promise<void> {
@@ -145,9 +157,21 @@ function goToPage(page: number): void {
   void fetchLogs()
 }
 
-async function triggerCrawler(crawlerName: string): Promise<void> {
+const pendingCrawler = ref<string | null>(null)
+
+function triggerCrawler(crawlerName: string): void {
   if (triggerLoading.value) return
-  if (!confirm(`確定要手動執行 ${crawlerName}？`)) return
+  pendingCrawler.value = crawlerName
+}
+
+function cancelTrigger(): void {
+  pendingCrawler.value = null
+}
+
+async function confirmTrigger(): Promise<void> {
+  const crawlerName = pendingCrawler.value
+  if (!crawlerName) return
+  pendingCrawler.value = null
 
   triggerLoading.value = crawlerName
   triggerResult.value = null
@@ -275,9 +299,9 @@ function relativeTime(dateStr: string | null): string {
             <tr>
               <th>爬蟲名稱</th>
               <th>最後執行</th>
-              <th class="text-center">狀態</th>
-              <th class="text-right">筆數</th>
-              <th class="text-center">操作</th>
+              <th><div class="flex justify-center">狀態</div></th>
+              <th><div class="flex justify-end">筆數</div></th>
+              <th><div class="flex justify-end">操作</div></th>
             </tr>
           </thead>
           <tbody>
@@ -287,20 +311,24 @@ function relativeTime(dateStr: string | null): string {
             >
               <td class="font-mono text-xs">{{ s.crawlerName }}</td>
               <td class="text-xs text-gray-400">{{ relativeTime(s.lastRunAt) }}</td>
-              <td class="text-center">
-                <span :class="statusBadge(s.lastStatus)">{{ statusLabel(s.lastStatus) }}</span>
+              <td>
+                <div class="flex justify-center">
+                  <span :class="statusBadge(s.lastStatus)">{{ statusLabel(s.lastStatus) }}</span>
+                </div>
               </td>
               <td class="text-right font-mono text-xs text-gray-400">
                 {{ s.lastRecords?.toLocaleString() ?? '—' }}
               </td>
-              <td class="text-center">
-                <button
-                  :disabled="!!triggerLoading"
-                  class="btn-ghost px-2.5 py-1 text-xs"
-                  @click="triggerCrawler(s.crawlerName)"
-                >
-                  {{ triggerLoading === s.crawlerName ? '執行中…' : '觸發' }}
-                </button>
+              <td>
+                <div class="flex justify-end">
+                  <button
+                    :disabled="!!triggerLoading"
+                    class="btn-ghost px-2.5 py-1 text-xs"
+                    @click="triggerCrawler(s.crawlerName)"
+                  >
+                    {{ triggerLoading === s.crawlerName ? '執行中…' : '觸發' }}
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -337,60 +365,42 @@ function relativeTime(dateStr: string | null): string {
       <div class="card mb-3 flex flex-wrap items-end gap-3">
         <div class="flex flex-col gap-1">
           <label class="text-[10px] text-gray-500">爬蟲</label>
-          <select
-            v-model="filterCrawler"
-            class="input-field"
-          >
-            <option value="">
-              全部
-            </option>
-            <option
-              v-for="name in KNOWN_CRAWLERS"
-              :key="name"
-              :value="name"
-            >
-              {{ name }}
-            </option>
-          </select>
+          <AppSelect
+            :model-value="filterCrawler || ALL_VALUE"
+            variant="dark"
+            :options="crawlerOptions"
+            class="w-48"
+            @update:model-value="(v) => filterCrawler = v === ALL_VALUE ? '' : v"
+          />
         </div>
 
         <div class="flex flex-col gap-1">
           <label class="text-[10px] text-gray-500">狀態</label>
-          <select
-            v-model="filterStatus"
-            class="input-field"
-          >
-            <option value="">
-              全部
-            </option>
-            <option value="success">
-              成功
-            </option>
-            <option value="failed">
-              失敗
-            </option>
-            <option value="partial">
-              部分
-            </option>
-          </select>
+          <AppSelect
+            :model-value="filterStatus || ALL_VALUE"
+            variant="dark"
+            :options="statusOptions"
+            class="w-28"
+            @update:model-value="(v) => filterStatus = v === ALL_VALUE ? '' : v"
+          />
         </div>
 
         <div class="flex flex-col gap-1">
           <label class="text-[10px] text-gray-500">起始日期</label>
-          <input
+          <AppDatePicker
             v-model="filterFrom"
-            type="date"
-            class="input-field"
-          >
+            variant="dark"
+            class="w-36"
+          />
         </div>
 
         <div class="flex flex-col gap-1">
           <label class="text-[10px] text-gray-500">結束日期</label>
-          <input
+          <AppDatePicker
             v-model="filterTo"
-            type="date"
-            class="input-field"
-          >
+            variant="dark"
+            class="w-36"
+          />
         </div>
 
         <button
@@ -417,9 +427,9 @@ function relativeTime(dateStr: string | null): string {
             <tr>
               <th>爬蟲</th>
               <th>執行時間</th>
-              <th class="text-center">狀態</th>
-              <th class="text-right">筆數</th>
-              <th class="text-right">耗時</th>
+              <th><div class="flex justify-center">狀態</div></th>
+              <th><div class="flex justify-end">筆數</div></th>
+              <th><div class="flex justify-end">耗時</div></th>
             </tr>
           </thead>
           <tbody>
@@ -430,8 +440,10 @@ function relativeTime(dateStr: string | null): string {
               <tr>
                 <td class="font-mono">{{ log.crawlerName }}</td>
                 <td class="font-mono text-gray-400">{{ new Date(log.runAt).toLocaleString('zh-TW') }}</td>
-                <td class="text-center">
-                  <span :class="statusBadge(log.status)">{{ statusLabel(log.status) }}</span>
+                <td>
+                  <div class="flex justify-center">
+                    <span :class="statusBadge(log.status)">{{ statusLabel(log.status) }}</span>
+                  </div>
                 </td>
                 <td class="text-right font-mono">{{ log.recordsCount?.toLocaleString() ?? '—' }}</td>
                 <td class="text-right font-mono text-gray-400">
@@ -501,5 +513,15 @@ function relativeTime(dateStr: string | null): string {
         </div>
       </div>
     </section>
+
+    <AppAlertDialog
+      :open="!!pendingCrawler"
+      variant="dark"
+      title="手動執行爬蟲"
+      :description="`確定要手動執行 ${pendingCrawler} ？`"
+      confirm-text="執行"
+      @confirm="confirmTrigger"
+      @cancel="cancelTrigger"
+    />
   </div>
 </template>
