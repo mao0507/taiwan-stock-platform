@@ -77,3 +77,23 @@ class HttpClient:
         response = await self._client.get(url, params=params, headers=req_headers or None)
         response.raise_for_status()
         return response
+
+    async def post(
+        self,
+        url: str,
+        data: dict | None = None,
+        headers: dict | None = None,
+        referer: str | None = None,
+    ) -> httpx.Response:
+        if not self._client:
+            raise RuntimeError("HttpClient not initialized. Use async with.")
+
+        req_headers: dict = {}
+        if referer:
+            req_headers["Referer"] = referer
+        if headers:
+            req_headers.update(headers)
+
+        response = await self._client.post(url, data=data, headers=req_headers or None)
+        response.raise_for_status()
+        return response

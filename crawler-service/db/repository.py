@@ -41,7 +41,7 @@ async def bulk_insert_ignore(
     session: AsyncSession,
     table_class: Any,
     records: list[dict],
-    conflict_key: str = "url",
+    conflict_key: str | list[str] = "url",
     batch_size: int = 200,
 ) -> int:
     if not records:
@@ -49,11 +49,12 @@ async def bulk_insert_ignore(
 
     table = table_class.__table__
     total = 0
+    index_elements = [conflict_key] if isinstance(conflict_key, str) else conflict_key
 
     for i in range(0, len(records), batch_size):
         batch = records[i : i + batch_size]
         stmt = insert(table).values(batch).on_conflict_do_nothing(
-            index_elements=[conflict_key]
+            index_elements=index_elements
         )
         result = await session.execute(stmt)
         total += result.rowcount or 0

@@ -120,3 +120,16 @@ class BaseCrawler(ABC):
         async with HttpClient() as client:
             response = await client.get(url, params=params, referer=self.referer_url)
             return response.text
+
+    async def _post_text(
+        self,
+        url: str,
+        data: dict | None = None,
+        warmup_url: str | None = None,
+    ) -> str:
+        await self._random_delay()
+        async with HttpClient() as client:
+            if warmup_url:
+                await client.get(warmup_url, referer=self.referer_url)
+            response = await client.post(url, data=data, referer=self.referer_url)
+            return response.text

@@ -81,7 +81,7 @@ class BaseNewsCrawler(BaseCrawler):
 
         async with get_session() as session:
             count = await bulk_insert_ignore(
-                session, NewsModel, news_records, conflict_key="url"
+                session, NewsModel, news_records, conflict_key=["url", "published_at"]
             )
 
             urls = [item.url for item in items]
@@ -104,7 +104,7 @@ class BaseNewsCrawler(BaseCrawler):
                     session,
                     NewsStockRelationModel,
                     relations,
-                    conflict_key="news_id",
+                    conflict_key=["news_id", "stock_id"],
                 )
 
         return count
