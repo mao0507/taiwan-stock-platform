@@ -87,3 +87,31 @@ export class TriggerCrawlerResultDto {
   @ApiProperty()
   count: number;
 }
+
+export class TableHealthDto {
+  @ApiProperty()
+  tableName: string;
+
+  @ApiProperty()
+  label: string;
+
+  @ApiProperty({ nullable: true })
+  latestDate: string | null;
+
+  @ApiProperty()
+  expectedDate: string;
+
+  @ApiProperty()
+  isHealthy: boolean;
+
+  @ApiProperty()
+  missingDays: number;
+}
+
+export class DataHealthDto {
+  @ApiProperty({ type: () => [TableHealthDto] })
+  tables: TableHealthDto[];
+
+  @ApiProperty({ type: [String] })
+  missingTradingDays: string[];
+}

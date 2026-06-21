@@ -8,6 +8,7 @@ volumes:
   timescaledb_data:
   members_db_data:
   redis_data:
+  crawler_logs:
 
 services:
 
@@ -95,6 +96,8 @@ services:
       REQUEST_DELAY_MAX: ${REQUEST_DELAY_MAX:-3.0}
       ALERT_EMAIL: ${ALERT_EMAIL:-}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+    volumes:
+      - crawler_logs:/app/logs
     depends_on:
       timescaledb:
         condition: service_healthy

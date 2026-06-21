@@ -3,6 +3,7 @@ import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import {
   CrawlerLogQueryDto,
+  DataHealthDto,
   PaginatedCrawlerLogDto,
   TriggerCrawlerDto,
   TriggerCrawlerResultDto,
@@ -28,5 +29,15 @@ export class AdminController {
   @ApiResponse({ status: 200, type: TriggerCrawlerResultDto })
   triggerCrawler(@Body() dto: TriggerCrawlerDto): Promise<TriggerCrawlerResultDto> {
     return this.service.triggerCrawler(dto.crawlerName);
+  }
+
+  @Get('data-health')
+  @ApiOperation({
+    summary: '資料健康檢查',
+    description: '檢查各資料表最新日期是否落後，並列出近 30 個交易日中 daily_quotes 缺漏的日期。',
+  })
+  @ApiResponse({ status: 200, type: DataHealthDto })
+  getDataHealth(): Promise<DataHealthDto> {
+    return this.service.getDataHealth();
   }
 }
