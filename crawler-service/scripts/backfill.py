@@ -60,7 +60,7 @@ async def backfill_single(crawler_class, target_date: date, force: bool = False)
     if hasattr(crawler, "set_target_date"):
         crawler.set_target_date(target_date)
     try:
-        count = await crawler.crawl()
+        count = await crawler.run()
         logger.success(f"  ✓ {target_date} → {count} records")
         return True
     except Exception as e:
