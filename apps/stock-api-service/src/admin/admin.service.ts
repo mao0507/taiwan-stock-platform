@@ -14,6 +14,8 @@ import { CrawlerLogQueryDto, DataHealthDto, PaginatedCrawlerLogDto, TableHealthD
 
 const TRIGGER_TIMEOUT_MS = 120_000;
 const TRADING_DAYS_WINDOW = 30;
+const MARKET_INDEX_STALE_BUFFER_DAYS = 5;
+const NEWS_STALE_BUFFER_DAYS = 1;
 
 @Injectable()
 export class AdminService {
@@ -96,8 +98,7 @@ export class AdminService {
   }
 
   async getDataHealth(): Promise<DataHealthDto> {
-    const expectedDate = this.lastTradingDay(new Date());
-    const expectedDateStr = this.toDateStr(expectedDate);
+    const todayStr = this.toDateStr(new Date());
 
     const [dailyMax, marketMax, instMax, marginMax, sectorMax, newsMax] = await Promise.all([
       this.getMaxDate(this.dailyQuoteRepo, 'date'),
@@ -108,31 +109,34 @@ export class AdminService {
       this.getMaxDate(this.newsRepo, 'publishedAt'),
     ]);
 
-    const configs: Array<{ tableName: string; label: string; latest: string | null }> = [
-      { tableName: 'daily_quotes', label: '每日行情', latest: dailyMax },
-      { tableName: 'market_index', label: '大盤指數', latest: marketMax },
-      { tableName: 'institutional_trading', label: '三大法人', latest: instMax },
-      { tableName: 'margin_trading', label: '融資融券', latest: marginMax },
-      { tableName: 'sector_performance', label: '類股指數', latest: sectorMax },
-      { tableName: 'news', label: '新聞資料', latest: newsMax },
+    // market_index 休市日不會寫入，本身的最新日期即「最後一個真交易日」，
+    // 其餘交易類資料表都以此為基準比較，不靠週末/假日推算，避開國定假日誤判。
+    const lastTradingDayStr = marketMax ?? this.toDateStr(this.lastTradingDay(new Date()));
+
+    const tables: TableHealthDto[] = [
+      this.buildTableHealth('market_index', '大盤指數', marketMax, todayStr, MARKET_INDEX_STALE_BUFFER_DAYS),
+      this.buildTableHealth('daily_quotes', '每日行情', dailyMax, lastTradingDayStr, 0),
+      this.buildTableHealth('institutional_trading', '三大法人', instMax, lastTradingDayStr, 0),
+      this.buildTableHealth('margin_trading', '融資融券', marginMax, lastTradingDayStr, 0),
+      this.buildTableHealth('sector_performance', '類股指數', sectorMax, lastTradingDayStr, 0),
+      this.buildTableHealth('news', '新聞資料', newsMax, todayStr, NEWS_STALE_BUFFER_DAYS),
     ];
 
-    const tables: TableHealthDto[] = configs.map((c) => {
-      const isHealthy = !!c.latest && c.latest >= expectedDateStr;
-      const missingDays = !c.latest ? 999 : isHealthy ? 0 : this.daysBetween(c.latest, expectedDateStr);
-      return {
-        tableName: c.tableName,
-        label: c.label,
-        latestDate: c.latest,
-        expectedDate: expectedDateStr,
-        isHealthy,
-        missingDays,
-      };
-    });
-
-    const missingTradingDays = await this.findMissingTradingDays(expectedDate);
+    const missingTradingDays = await this.findMissingTradingDays();
 
     return { tables, missingTradingDays };
+  }
+
+  private buildTableHealth(
+    tableName: string,
+    label: string,
+    latest: string | null,
+    expected: string,
+    bufferDays: number,
+  ): TableHealthDto {
+    const isHealthy = !!latest && this.daysBetween(latest, expected) <= bufferDays;
+    const missingDays = !latest ? 999 : isHealthy ? 0 : this.daysBetween(latest, expected);
+    return { tableName, label, latestDate: latest, expectedDate: expected, isHealthy, missingDays };
   }
 
   private async getMaxDate<T extends object>(repo: Repository<T>, column: string): Promise<string | null> {
@@ -143,25 +147,26 @@ export class AdminService {
     return result?.max ? this.toDateStr(result.max) : null;
   }
 
-  private async findMissingTradingDays(expectedDate: Date): Promise<string[]> {
-    const days: string[] = [];
-    const cursor = new Date(expectedDate);
-    while (days.length < TRADING_DAYS_WINDOW) {
-      if (cursor.getDay() !== 0 && cursor.getDay() !== 6) {
-        days.push(this.toDateStr(cursor));
-      }
-      cursor.setDate(cursor.getDate() - 1);
-    }
+  private async findMissingTradingDays(): Promise<string[]> {
+    const rows = await this.marketIndexRepo
+      .createQueryBuilder('t')
+      .select('t.date', 'date')
+      .orderBy('t.date', 'DESC')
+      .limit(TRADING_DAYS_WINDOW)
+      .getRawMany<{ date: Date | string }>();
+
+    const days = rows.map((r) => this.toDateStr(r.date));
+    if (days.length === 0) return [];
 
     const from = days[days.length - 1]!;
     const to = days[0]!;
-    const rows = await this.dailyQuoteRepo
+    const presentRows = await this.dailyQuoteRepo
       .createQueryBuilder('t')
       .select('DISTINCT t.date', 'date')
       .where('t.date >= :from AND t.date <= :to', { from, to })
       .getRawMany<{ date: Date | string }>();
 
-    const present = new Set(rows.map((r) => this.toDateStr(r.date)));
+    const present = new Set(presentRows.map((r) => this.toDateStr(r.date)));
     return days.filter((d) => !present.has(d)).sort();
   }
 
