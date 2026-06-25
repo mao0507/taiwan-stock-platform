@@ -23,8 +23,7 @@ class MarginTradingTPEXCrawler(BaseCrawler):
         tables = data.get("tables", [])
         rows = tables[0].get("data", []) if tables else []
         if not rows:
-            logger.warning(f"[{self.crawler_name}] no records")
-            return 0
+            raise RuntimeError("no records (data not yet published?)")
 
         records = []
         for row in rows:

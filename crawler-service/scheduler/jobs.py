@@ -34,7 +34,7 @@ async def start_scheduler() -> AsyncIOScheduler:
 
     scheduler.add_job(
         run_crawler,
-        CronTrigger(hour=14, minute=35, day_of_week=WEEKDAYS, timezone=TZ),
+        CronTrigger(hour=15, minute=0, day_of_week=WEEKDAYS, timezone=TZ),
         args=[MarketIndexCrawler], id="market_index", name="大盤指數",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
@@ -52,25 +52,25 @@ async def start_scheduler() -> AsyncIOScheduler:
     )
     scheduler.add_job(
         run_crawler,
-        CronTrigger(hour=15, minute=30, day_of_week=WEEKDAYS, timezone=TZ),
+        CronTrigger(hour=16, minute=30, day_of_week=WEEKDAYS, timezone=TZ),
         args=[InstitutionalCrawler], id="institutional_twse", name="上市三大法人",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
     scheduler.add_job(
         run_crawler,
-        CronTrigger(hour=15, minute=32, day_of_week=WEEKDAYS, timezone=TZ),
+        CronTrigger(hour=16, minute=32, day_of_week=WEEKDAYS, timezone=TZ),
         args=[InstitutionalTPEXCrawler], id="institutional_tpex", name="上櫃三大法人",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
     scheduler.add_job(
         run_crawler,
-        CronTrigger(hour=16, minute=0, day_of_week=WEEKDAYS, timezone=TZ),
+        CronTrigger(hour=17, minute=0, day_of_week=WEEKDAYS, timezone=TZ),
         args=[MarginTradingCrawler], id="margin_twse", name="上市融資融券",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
     scheduler.add_job(
         run_crawler,
-        CronTrigger(hour=16, minute=2, day_of_week=WEEKDAYS, timezone=TZ),
+        CronTrigger(hour=17, minute=2, day_of_week=WEEKDAYS, timezone=TZ),
         args=[MarginTradingTPEXCrawler], id="margin_tpex", name="上櫃融資融券",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )

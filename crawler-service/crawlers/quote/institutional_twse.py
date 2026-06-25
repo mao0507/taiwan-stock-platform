@@ -19,8 +19,7 @@ class InstitutionalCrawler(BaseCrawler):
         )
 
         if data.get("stat") != "OK":
-            logger.warning(f"[{self.crawler_name}] stat={data.get('stat')}")
-            return 0
+            raise RuntimeError(f"stat={data.get('stat')} (data not yet published?)")
 
         records = []
         for row in data.get("data", []):

@@ -1,5 +1,4 @@
 import re
-from loguru import logger
 from crawlers.base.base_crawler import BaseCrawler
 from pipeline.cleaner import DataCleaner
 from pipeline.writer import DataWriter
@@ -18,13 +17,11 @@ class MarketIndexCrawler(BaseCrawler):
             params={"date": today, "response": "json"},
         )
         if fmtqik.get("stat") != "OK":
-            logger.warning(f"[{self.crawler_name}] FMTQIK stat not OK: {fmtqik.get('stat')}")
-            return 0
+            raise RuntimeError(f"FMTQIK stat not OK: {fmtqik.get('stat')}")
 
         record = self._parse_fmtqik_row(fmtqik.get("data", []))
         if not record:
-            logger.warning(f"[{self.crawler_name}] TAIEX row not found for {today}")
-            return 0
+            raise RuntimeError(f"TAIEX row not found for {today} (data not yet published?)")
 
         ms = await self._fetch_json(
             "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX",
