@@ -30,7 +30,7 @@ FROM nginx:1.25-alpine AS production
 RUN apk add --no-cache curl
 
 COPY --from=builder /app/apps/admin/dist /usr/share/nginx/html
-COPY .docker/nginx/admin.conf /etc/nginx/conf.d/default.conf
+COPY .docker/nginx/admin.conf.template /etc/nginx/templates/default.conf.template
 
 EXPOSE 80
 

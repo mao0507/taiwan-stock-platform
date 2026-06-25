@@ -10,11 +10,13 @@ import { MarginTradingEntity } from '@/common/database/entities/margin-trading.e
 import { SectorPerformanceEntity } from '@/common/database/entities/sector-performance.entity';
 import { NewsEntity } from '@/common/database/entities/news.entity';
 import { RedisService } from '@/common/redis/redis.service';
-import { CrawlerLogQueryDto, DataHealthDto, PaginatedCrawlerLogDto, TableHealthDto } from './dto/crawler-log.dto';
+import { CrawlerLogQueryDto, DataHealthDto, PaginatedCrawlerLogDto, SummaryDto, TableHealthDto } from './dto/crawler-log.dto';
 
-const TRIGGER_TIMEOUT_MS = 120_000;
+// crawler retries up to 3x with backoff (60s + 120s) before giving up,
+// so the manual-trigger wait must outlast that worst case.
+const TRIGGER_TIMEOUT_MS = 240_000;
 const TRADING_DAYS_WINDOW = 30;
-const MARKET_INDEX_STALE_BUFFER_DAYS = 5;
+const MARKET_INDEX_STALE_BUFFER_DAYS = 1;
 const NEWS_STALE_BUFFER_DAYS = 1;
 
 @Injectable()
@@ -54,6 +56,20 @@ export class AdminService {
       .getManyAndCount();
 
     return { items, total, page, pageSize };
+  }
+
+  async getCrawlerSummaries(): Promise<SummaryDto[]> {
+    const rows = await this.crawlerLogRepo
+      .createQueryBuilder('l')
+      .distinctOn(['l.crawlerName'])
+      .select('l.crawlerName', 'crawlerName')
+      .addSelect('l.runAt', 'lastRunAt')
+      .addSelect('l.status', 'lastStatus')
+      .addSelect('l.recordsCount', 'lastRecords')
+      .orderBy('l.crawlerName', 'ASC')
+      .addOrderBy('l.runAt', 'DESC')
+      .getRawMany<SummaryDto>();
+    return rows;
   }
 
   async triggerCrawler(crawlerName: string): Promise<{ count: number }> {
@@ -111,7 +127,10 @@ export class AdminService {
 
     // market_index 休市日不會寫入，本身的最新日期即「最後一個真交易日」，
     // 其餘交易類資料表都以此為基準比較，不靠週末/假日推算，避開國定假日誤判。
-    const lastTradingDayStr = marketMax ?? this.toDateStr(this.lastTradingDay(new Date()));
+    // 但若 market_index 自己卡住太久（超過容許天數），代表它已經不是可信基準，
+    // 改用週末推算，避免拿一個故障中的表去掩護其他表的落後。
+    const marketIsFresh = !!marketMax && this.daysBetween(marketMax, todayStr) <= MARKET_INDEX_STALE_BUFFER_DAYS;
+    const lastTradingDayStr = marketIsFresh ? marketMax! : this.toDateStr(this.lastTradingDay(new Date()));
 
     const tables: TableHealthDto[] = [
       this.buildTableHealth('market_index', '大盤指數', marketMax, todayStr, MARKET_INDEX_STALE_BUFFER_DAYS),

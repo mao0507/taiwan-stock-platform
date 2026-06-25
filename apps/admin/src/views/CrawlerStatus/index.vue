@@ -32,8 +32,8 @@ interface PaginatedCrawlerLogs {
   pageSize: number
 }
 
-const summaryLogs = ref<CrawlerLog[]>([])
 const summaries = ref<CrawlerSummary[]>([])
+const failureLogs = ref<CrawlerLog[]>([])
 const isLoading = ref(false)
 const triggerLoading = ref<string | null>(null)
 const triggerResult = ref<{ crawler: string; success: boolean; message: string } | null>(null)
@@ -54,19 +54,15 @@ const { chartContainer, setOption, isReady } = useECharts()
 
 let autoRefreshTimer: ReturnType<typeof setInterval> | null = null
 
-const KNOWN_CRAWLERS = [
-  'MarketIndexCrawler', 'TWSEDailyQuoteCrawler', 'TPEXDailyQuoteCrawler',
-  'InstitutionalCrawler', 'InstitutionalTPEXCrawler',
-  'MarginTradingCrawler', 'MarginTradingTPEXCrawler', 'SectorCrawler',
-  'MOPSNewsCrawler', 'CnyesNewsCrawler', 'YahooFinanceNewsCrawler',
-  'MoneyDJNewsCrawler', 'TWSeAnnouncementCrawler',
-]
+// admin 在台北時區操作，但 runAt 存 UTC，查詢區間要帶 +08:00 才不會在日界線漏資料
+const TZ_OFFSET = '+08:00'
 
 const ALL_VALUE = 'ALL'
-const crawlerOptions = [
+// crawler 清單從實際 summary 結果推導，不手刻，避免跟 scheduler 的 job 清單脫鉤
+const crawlerOptions = computed(() => [
   { label: '全部', value: ALL_VALUE },
-  ...KNOWN_CRAWLERS.map(name => ({ label: name, value: name })),
-]
+  ...summaries.value.map(s => ({ label: s.crawlerName, value: s.crawlerName })),
+])
 const statusOptions = [
   { label: '全部', value: ALL_VALUE },
   { label: '成功', value: 'success' },
@@ -77,36 +73,26 @@ const statusOptions = [
 async function fetchSummaries(): Promise<void> {
   isLoading.value = true
   try {
-    const { data } = await axios.get<PaginatedCrawlerLogs>('/api/admin/crawler-logs', {
-      params: { pageSize: 100, page: 1 },
-    })
-    summaryLogs.value = data.items
-
-    const latestMap = new Map<string, CrawlerLog>()
-    for (const log of data.items) {
-      if (!latestMap.has(log.crawlerName)) {
-        latestMap.set(log.crawlerName, log)
-      }
-    }
-
-    summaries.value = KNOWN_CRAWLERS.map(name => {
-      const latest = latestMap.get(name)
-      return {
-        crawlerName: name,
-        lastRunAt: latest?.runAt ?? null,
-        lastStatus: (latest?.status ?? 'never') as CrawlerSummary['lastStatus'],
-        lastRecords: latest?.recordsCount ?? null,
-      }
-    })
+    const { data } = await axios.get<CrawlerSummary[]>('/api/admin/crawler-logs/summary')
+    summaries.value = data
   } catch {
-    summaries.value = KNOWN_CRAWLERS.map(name => ({
-      crawlerName: name,
-      lastRunAt: null,
-      lastStatus: 'never' as const,
-      lastRecords: null,
-    }))
+    summaries.value = []
   } finally {
     isLoading.value = false
+  }
+}
+
+async function fetchFailureLogs(): Promise<void> {
+  const from = new Date()
+  from.setDate(from.getDate() - 6)
+  from.setHours(0, 0, 0, 0)
+  try {
+    const { data } = await axios.get<PaginatedCrawlerLogs>('/api/admin/crawler-logs', {
+      params: { status: 'failed', from: from.toISOString(), pageSize: 100 },
+    })
+    failureLogs.value = data.items
+  } catch {
+    failureLogs.value = []
   }
 }
 
@@ -119,8 +105,8 @@ async function fetchLogs(): Promise<void> {
         pageSize: logPageSize,
         crawlerName: filterCrawler.value || undefined,
         status: filterStatus.value || undefined,
-        from: filterFrom.value ? `${filterFrom.value}T00:00:00` : undefined,
-        to: filterTo.value ? `${filterTo.value}T23:59:59` : undefined,
+        from: filterFrom.value ? `${filterFrom.value}T00:00:00${TZ_OFFSET}` : undefined,
+        to: filterTo.value ? `${filterTo.value}T23:59:59${TZ_OFFSET}` : undefined,
       },
     })
     logs.value = data.items
@@ -134,7 +120,7 @@ async function fetchLogs(): Promise<void> {
 }
 
 async function fetchData(): Promise<void> {
-  await Promise.all([fetchSummaries(), fetchLogs()])
+  await Promise.all([fetchSummaries(), fetchFailureLogs(), fetchLogs()])
 }
 
 function applyFilters(): void {
@@ -187,8 +173,6 @@ async function confirmTrigger(): Promise<void> {
 }
 
 const failureChartOption = computed((): ECOption => {
-  if (!summaryLogs.value.length) return {}
-
   const last7Days: string[] = []
   for (let i = 6; i >= 0; i--) {
     const d = new Date()
@@ -196,10 +180,9 @@ const failureChartOption = computed((): ECOption => {
     last7Days.push(d.toISOString().split('T')[0]!)
   }
 
-  const failureByDay = last7Days.map(date => {
-    const dayLogs = summaryLogs.value.filter(l => l.runAt.startsWith(date))
-    return dayLogs.filter(l => l.status === 'failed').length
-  })
+  const failureByDay = last7Days.map(date =>
+    failureLogs.value.filter(l => l.runAt.startsWith(date)).length,
+  )
 
   return {
     backgroundColor: 'transparent',
@@ -238,7 +221,7 @@ const failureChartOption = computed((): ECOption => {
   }
 })
 
-watch([isReady, () => summaryLogs.value.length], ([ready]) => {
+watch([isReady, () => failureLogs.value.length], ([ready]) => {
   if (ready) setOption(failureChartOption.value, true)
 })
 

@@ -76,6 +76,20 @@ export class CrawlerLogDto {
   durationMs: number | null;
 }
 
+export class SummaryDto {
+  @ApiProperty()
+  crawlerName: string;
+
+  @ApiProperty()
+  lastRunAt: Date;
+
+  @ApiProperty({ enum: ['success', 'failed', 'partial'] })
+  lastStatus: 'success' | 'failed' | 'partial';
+
+  @ApiProperty({ nullable: true })
+  lastRecords: number | null;
+}
+
 export class TriggerCrawlerDto {
   @ApiProperty()
   @IsString()

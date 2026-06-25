@@ -1,18 +1,31 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
+import { AdminKeyGuard } from './admin-key.guard';
 import {
   CrawlerLogQueryDto,
   DataHealthDto,
   PaginatedCrawlerLogDto,
+  SummaryDto,
   TriggerCrawlerDto,
   TriggerCrawlerResultDto,
 } from './dto/crawler-log.dto';
 
 @ApiTags('管理後台')
+@UseGuards(AdminKeyGuard)
 @Controller('api/admin')
 export class AdminController {
   constructor(private readonly service: AdminService) {}
+
+  @Get('crawler-logs/summary')
+  @ApiOperation({
+    summary: 'Crawler 最新狀態摘要',
+    description: '每個 crawler_name 各取最新一筆執行紀錄。',
+  })
+  @ApiResponse({ status: 200, type: [SummaryDto] })
+  getCrawlerSummaries(): Promise<SummaryDto[]> {
+    return this.service.getCrawlerSummaries();
+  }
 
   @Get('crawler-logs')
   @ApiOperation({
