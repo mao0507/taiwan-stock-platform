@@ -10,6 +10,10 @@ export interface MarketOverview {
   flatCount: number
   limitUpCount: number
   limitDownCount: number
+  taiexOpen: number | null
+  taiexHigh: number | null
+  taiexLow: number | null
+  taiexPrevClose: number | null
 }
 
 export interface SectorHeatmapItem {
@@ -17,6 +21,20 @@ export interface SectorHeatmapItem {
   changePct: number
   value: number
   volume: number
+}
+
+export interface SectorStockItem {
+  stockId: string
+  stockName: string
+  close: number | null
+  changePct: number | null
+  value: number | null
+}
+
+export interface SectorStocks {
+  sector: string
+  date: string | null
+  stocks: SectorStockItem[]
 }
 
 export interface MarketHistoryItem {

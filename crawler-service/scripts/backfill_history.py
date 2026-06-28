@@ -22,13 +22,17 @@ from monitor.logger import setup_logger
 from crawlers.quote.twse_daily import TWSEDailyQuoteCrawler
 from crawlers.quote.tpex_daily import TPEXDailyQuoteCrawler
 from crawlers.quote.institutional_twse import InstitutionalCrawler
+from crawlers.quote.institutional_tpex import InstitutionalTPEXCrawler
 from crawlers.quote.margin_twse import MarginTradingCrawler
+from crawlers.quote.margin_tpex import MarginTradingTPEXCrawler
 
 CRAWLERS_ORDER = [
     ("上市行情", TWSEDailyQuoteCrawler),
     ("上櫃行情", TPEXDailyQuoteCrawler),
-    ("三大法人", InstitutionalCrawler),
-    ("融資融券", MarginTradingCrawler),
+    ("上市三大法人", InstitutionalCrawler),
+    ("上櫃三大法人", InstitutionalTPEXCrawler),
+    ("上市融資融券", MarginTradingCrawler),
+    ("上櫃融資融券", MarginTradingTPEXCrawler),
 ]
 
 

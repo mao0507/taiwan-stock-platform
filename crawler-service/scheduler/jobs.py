@@ -10,6 +10,11 @@ from crawlers.quote.institutional_tpex import InstitutionalTPEXCrawler
 from crawlers.quote.margin_twse import MarginTradingCrawler
 from crawlers.quote.margin_tpex import MarginTradingTPEXCrawler
 from crawlers.quote.sector import SectorCrawler
+from crawlers.quote.broker import BrokerCrawler
+from crawlers.fundamental.fundamentals import (
+    MonthlyRevenueCrawler, FinancialStatementCrawler, DividendCrawler,
+    ValuationCrawler, ExDividendCalendarCrawler, ShareholderDispersionCrawler,
+)
 from crawlers.news.mops import MOPSNewsCrawler
 from crawlers.news.cnyes import CnyesNewsCrawler
 from crawlers.news.yahoo import YahooFinanceNewsCrawler
@@ -64,13 +69,13 @@ async def start_scheduler() -> AsyncIOScheduler:
     )
     scheduler.add_job(
         run_crawler,
-        CronTrigger(hour=17, minute=0, day_of_week=WEEKDAYS, timezone=TZ),
+        CronTrigger(hour=17, minute=30, day_of_week=WEEKDAYS, timezone=TZ),
         args=[MarginTradingCrawler], id="margin_twse", name="上市融資融券",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
     scheduler.add_job(
         run_crawler,
-        CronTrigger(hour=17, minute=2, day_of_week=WEEKDAYS, timezone=TZ),
+        CronTrigger(hour=17, minute=32, day_of_week=WEEKDAYS, timezone=TZ),
         args=[MarginTradingTPEXCrawler], id="margin_tpex", name="上櫃融資融券",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
@@ -78,6 +83,43 @@ async def start_scheduler() -> AsyncIOScheduler:
         run_crawler,
         CronTrigger(hour=16, minute=5, day_of_week=WEEKDAYS, timezone=TZ),
         args=[SectorCrawler], id="sector", name="類股指數",
+        misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
+    )
+    scheduler.add_job(
+        run_crawler,
+        CronTrigger(hour=18, minute=0, day_of_week=WEEKDAYS, timezone=TZ),
+        args=[BrokerCrawler], id="broker", name="券商分點進出",
+        misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
+    )
+    # ── 基本面 ──
+    scheduler.add_job(
+        run_crawler, CronTrigger(hour=15, minute=30, day_of_week=WEEKDAYS, timezone=TZ),
+        args=[ValuationCrawler], id="valuation", name="個股估值(PE/PB)",
+        misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
+    )
+    scheduler.add_job(
+        run_crawler, CronTrigger(hour=16, minute=20, day_of_week=WEEKDAYS, timezone=TZ),
+        args=[ExDividendCalendarCrawler], id="exdividend", name="除權息行事曆",
+        misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
+    )
+    scheduler.add_job(
+        run_crawler, CronTrigger(hour=10, minute=0, day="1-12", timezone=TZ),
+        args=[MonthlyRevenueCrawler], id="revenue", name="月營收",
+        misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
+    )
+    scheduler.add_job(
+        run_crawler, CronTrigger(hour=20, minute=0, day_of_week="sat", timezone=TZ),
+        args=[FinancialStatementCrawler], id="financials", name="財報EPS",
+        misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
+    )
+    scheduler.add_job(
+        run_crawler, CronTrigger(hour=20, minute=10, day_of_week="sat", timezone=TZ),
+        args=[DividendCrawler], id="dividend", name="股利",
+        misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
+    )
+    scheduler.add_job(
+        run_crawler, CronTrigger(hour=21, minute=0, day_of_week="sat", timezone=TZ),
+        args=[ShareholderDispersionCrawler], id="holders", name="大戶持股",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
     scheduler.add_job(

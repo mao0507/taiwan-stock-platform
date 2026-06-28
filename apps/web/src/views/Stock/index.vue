@@ -5,14 +5,19 @@ import { storeToRefs } from 'pinia'
 import { useStockStore } from '@/stores/stock.store'
 import { useWatchlistStore } from '@/stores/watchlist.store'
 import { useAuthStore } from '@/stores/auth.store'
-import { KLineChart, VolumeChart, InstitutionalChart, MarginChart } from '@taiwan-stock/charts'
+import { KLineChart, InstitutionalChart, MarginChart } from '@taiwan-stock/charts'
 import {
-  StockPriceTag, DataTable, LoadingSkeleton,
+  DataTable, LoadingSkeleton,
   NewsFeed, AppButton, useStaggerIn,
 } from '@taiwan-stock/ui'
+import { stockApi } from '@taiwan-stock/api-client'
+import type {
+  BrokerRanking, BrokerDetail, SectorStockItem,
+  RevenueItem, FinancialItem, DividendItem, Valuation, HolderItem, EtfHoldings,
+} from '@taiwan-stock/types'
 
 type Interval = 'daily' | 'weekly' | 'monthly'
-type TabKey = 'technical' | 'institutional' | 'margin' | 'news' | 'mops'
+type TabKey = 'technical' | 'fundamental' | 'institutional' | 'margin' | 'broker' | 'news' | 'mops'
 type InstType = 'foreign' | 'trust' | 'dealer' | 'total'
 
 const route = useRoute()
@@ -32,21 +37,171 @@ const activeTab = ref<TabKey>('technical')
 const interval = ref<Interval>('daily')
 const instType = ref<InstType>('foreign')
 
+const broker = ref<BrokerRanking | null>(null)
+const brokerLoading = ref(false)
+
+async function loadBroker(): Promise<void> {
+  if (broker.value?.stockId === stockId.value) return
+  brokerLoading.value = true
+  try {
+    broker.value = await stockApi.getBrokerRanking({ stockId: stockId.value, limit: 15 })
+  } catch {
+    broker.value = { stockId: stockId.value, date: null, topBuy: [], topSell: [] }
+  } finally {
+    brokerLoading.value = false
+  }
+}
+
+watch(activeTab, tab => { if (tab === 'broker') void loadBroker() })
+
+// ── 基本面
+const revenue = ref<RevenueItem[]>([])
+const financials = ref<FinancialItem[]>([])
+const dividends = ref<DividendItem[]>([])
+const valuation = ref<Valuation | null>(null)
+const holders = ref<HolderItem[]>([])
+const etf = ref<EtfHoldings | null>(null)
+const fundLoading = ref(false)
+let fundLoadedFor = ''
+
+const isEtf = computed(() => /^00/.test(stockId.value))
+
+async function loadFundamental(): Promise<void> {
+  if (fundLoadedFor === stockId.value) return
+  fundLoading.value = true
+  try {
+    if (isEtf.value) {
+      const [e, v] = await Promise.all([
+        stockApi.getEtfHoldings(stockId.value),
+        stockApi.getValuation(stockId.value),
+      ])
+      etf.value = e; valuation.value = v
+    } else {
+      etf.value = null
+      await stockApi.ensureFundamentals(stockId.value)
+      const [r, f, d, v, h] = await Promise.all([
+        stockApi.getRevenue(stockId.value),
+        stockApi.getFinancials(stockId.value),
+        stockApi.getDividends(stockId.value),
+        stockApi.getValuation(stockId.value),
+        stockApi.getHolders(stockId.value),
+      ])
+      revenue.value = r; financials.value = f; dividends.value = d
+      valuation.value = v; holders.value = h
+    }
+    fundLoadedFor = stockId.value
+  } finally {
+    fundLoading.value = false
+  }
+}
+
+watch(activeTab, tab => { if (tab === 'fundamental') void loadFundamental() })
+
+const latestRev = computed(() => revenue.value[revenue.value.length - 1] ?? null)
+const latestFin = computed(() => financials.value[financials.value.length - 1] ?? null)
+const maxRevenue = computed(() => Math.max(1, ...revenue.value.map(r => r.revenue ?? 0)))
+const maxEps = computed(() => Math.max(0.01, ...financials.value.map(f => Math.abs(f.eps ?? 0))))
+const revBars = computed(() => revenue.value.slice(-24))
+const epsBars = computed(() => financials.value.slice(-12))
+const latestHolder = computed(() => holders.value[holders.value.length - 1] ?? null)
+const marginBars = computed(() => {
+  const f = latestFin.value
+  if (!f) return []
+  return [
+    { label: '毛利率', value: f.grossMargin },
+    { label: '營益率', value: f.opMargin },
+    { label: '淨利率', value: f.netMargin },
+  ]
+})
+
+function fmtRevenue(v: number | null): string {
+  if (v == null) return '—'
+  return `${(v / 1e5).toFixed(1)} 億` // 千元 → 億
+}
+function fmtYM(ym: string): string {
+  return `${ym.slice(0, 3)}/${ym.slice(3)}`
+}
+function pctStr(v: number | null | undefined): string {
+  if (v == null) return '—'
+  return `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`
+}
+
+// 分點價位別明細（點分點展開）
+const expandedBroker = ref<string | null>(null)
+const brokerDetail = ref<BrokerDetail | null>(null)
+const detailLoading = ref(false)
+
+async function toggleBrokerDetail(brokerName: string): Promise<void> {
+  if (expandedBroker.value === brokerName) {
+    expandedBroker.value = null
+    return
+  }
+  expandedBroker.value = brokerName
+  detailLoading.value = true
+  brokerDetail.value = null
+  try {
+    brokerDetail.value = await stockApi.getBrokerDetail({ stockId: stockId.value, brokerName })
+  } finally {
+    detailLoading.value = false
+  }
+}
+
 const isInWatchlist = computed(() =>
   watchlist.value.some(w => w.stockId === stockId.value)
 )
+
+// ── 報價衍生指標
+const q = computed(() => currentStock.value?.latestQuote ?? null)
+
+const amplitude = computed(() => {
+  const lq = q.value
+  if (!lq || !lq.prevClose) return null
+  return ((lq.high - lq.low) / lq.prevClose) * 100
+})
+
+// 依漲跌方向上色（台股：紅漲綠跌）。比較基準為昨收。
+function priceClass(price: number | null | undefined): string {
+  const base = q.value?.prevClose
+  if (price == null || base == null) return 'text-gray-700'
+  if (price > base) return 'text-up'
+  if (price < base) return 'text-down'
+  return 'text-gray-700'
+}
+
+function fmtValue(v: number | null | undefined): string {
+  if (v == null) return '—'
+  if (v >= 1e8) return `${(v / 1e8).toFixed(1)}億`
+  if (v >= 1e4) return `${(v / 1e4).toFixed(0)}萬`
+  return v.toLocaleString()
+}
+
+// ── 同類股
+const peers = ref<SectorStockItem[]>([])
+
+async function loadPeers(sector: string | null): Promise<void> {
+  if (!sector) { peers.value = []; return }
+  try {
+    const res = await stockApi.getSectorStocks(sector)
+    peers.value = res.stocks.filter(s => s.stockId !== stockId.value).slice(0, 12)
+  } catch {
+    peers.value = []
+  }
+}
 
 onMounted(() => { void loadAll() })
 watch(stockId, () => { void loadAll() })
 
 async function loadAll(): Promise<void> {
   const id = stockId.value
+  broker.value = null
+  if (activeTab.value === 'broker') void loadBroker()
   await Promise.all([
     stockStore.fetchStock(id),
-    stockStore.fetchQuote(id, { interval: interval.value }),
-    stockStore.fetchInstitutional(id),
-    stockStore.fetchMargin(id),
+    stockStore.fetchQuote(id, { interval: interval.value, limit: 250 }),
+    stockStore.fetchInstitutional(id, 60),
+    stockStore.fetchMargin(id, 60),
   ])
+  void loadPeers(currentStock.value?.sector ?? null)
   if (isLoggedIn.value) {
     await watchlistStore.fetchWatchlist()
   }
@@ -54,7 +209,7 @@ async function loadAll(): Promise<void> {
 
 async function onIntervalChange(iv: Interval): Promise<void> {
   interval.value = iv
-  await stockStore.fetchQuote(stockId.value, { interval: iv })
+  await stockStore.fetchQuote(stockId.value, { interval: iv, limit: 250 })
 }
 
 async function toggleWatchlist(): Promise<void> {
@@ -83,18 +238,36 @@ const marginColumns = [
   { key: 'ratio', label: '券資比', align: 'right' as const },
 ]
 
+// 法人 net 為股數 → 顯示張（1000 股）
 function fmtNet(v: number): string {
+  const lots = Math.round(v / 1000)
+  const abs = Math.abs(lots)
+  const sign = lots >= 0 ? '+' : '-'
+  if (abs >= 1e4) return `${sign}${(abs / 1e4).toFixed(1)}萬張`
+  return `${lots >= 0 ? '+' : ''}${lots.toLocaleString()}張`
+}
+
+function fmtShares(v: number): string {
   const abs = Math.abs(v)
-  const sign = v >= 0 ? '+' : '-'
-  if (abs >= 1e8) return `${sign}${(abs / 1e8).toFixed(1)}億`
-  if (abs >= 1e4) return `${sign}${(abs / 1e4).toFixed(0)}萬`
-  return `${v >= 0 ? '+' : ''}${v.toLocaleString()}`
+  const sign = v > 0 ? '+' : v < 0 ? '-' : ''
+  if (abs >= 1e7) return `${sign}${(abs / 1e7).toFixed(1)}萬張`
+  if (abs >= 1e3) return `${sign}${Math.round(abs / 1e3).toLocaleString()}張`
+  return `${sign}${abs.toLocaleString()}股`
+}
+
+// BSR 分點名稱為「4 碼券商代號 + 中文名」黏在一起，且名稱含全形 padding 空白。
+function fmtBroker(name: string): string {
+  const code = name.slice(0, 4)
+  const label = name.slice(4).replace(/[\s　]+/g, '')
+  return label ? `${code} ${label}` : name
 }
 
 const tabs: { key: TabKey; label: string }[] = [
   { key: 'technical', label: '技術分析' },
+  { key: 'fundamental', label: '基本面' },
   { key: 'institutional', label: '法人動向' },
   { key: 'margin', label: '融資融券' },
+  { key: 'broker', label: '分點進出' },
   { key: 'news', label: '相關新聞' },
   { key: 'mops', label: '重大訊息' },
 ]
@@ -113,35 +286,44 @@ const tabs: { key: TabKey; label: string }[] = [
       v-else-if="currentStock"
       class="card"
     >
-      <div class="flex items-start justify-between gap-4">
-        <div>
-          <div class="flex items-center gap-2">
-            <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
-              {{ currentStock.name }}
-            </h1>
-            <span class="font-mono text-sm text-gray-400">{{ currentStock.id }}</span>
-            <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
-              {{ currentStock.market }}
-            </span>
-          </div>
-          <div
-            v-if="currentStock.latestQuote"
-            class="mt-2"
-          >
-            <StockPriceTag
-              :price="currentStock.latestQuote.close"
-              :change-pct="currentStock.latestQuote.changePct"
-              size="lg"
-            />
-          </div>
-          <div
-            v-if="currentStock.latestQuote"
-            class="mt-1.5 flex gap-3 text-xs text-gray-400"
-          >
-            <span>開 <span class="font-mono text-gray-700">{{ currentStock.latestQuote.open.toFixed(2) }}</span></span>
-            <span>高 <span class="font-mono text-up">{{ currentStock.latestQuote.high.toFixed(2) }}</span></span>
-            <span>低 <span class="font-mono text-down">{{ currentStock.latestQuote.low.toFixed(2) }}</span></span>
-            <span>量 <span class="font-mono text-gray-700">{{ currentStock.latestQuote.volume.toLocaleString() }}張</span></span>
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <!-- 名稱 + 報價 -->
+        <div class="flex flex-wrap items-end gap-x-6 gap-y-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
+                {{ currentStock.name }}
+              </h1>
+              <span class="font-mono text-sm text-gray-400">{{ currentStock.id }}</span>
+              <span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">
+                {{ currentStock.market }}
+              </span>
+              <span
+                v-if="currentStock.sector"
+                class="rounded-full bg-up-soft px-2 py-0.5 text-xs text-up"
+              >{{ currentStock.sector.replace('類指數', '') }}</span>
+            </div>
+            <div
+              v-if="q"
+              class="mt-2 flex items-end gap-3"
+            >
+              <span
+                class="font-mono text-3xl font-semibold leading-none"
+                :class="priceClass(q.close)"
+              >{{ q.close.toFixed(2) }}</span>
+              <span
+                v-if="q.change != null"
+                class="mb-0.5 font-mono text-sm"
+                :class="q.change >= 0 ? 'text-up' : 'text-down'"
+              >
+                {{ q.change >= 0 ? '▲' : '▼' }}{{ Math.abs(q.change).toFixed(2) }}
+                ({{ q.changePct != null ? `${q.changePct >= 0 ? '+' : ''}${q.changePct.toFixed(2)}%` : '—' }})
+              </span>
+            </div>
+            <div
+              v-if="q"
+              class="mt-1 font-mono text-xs text-gray-400"
+            >{{ q.date.slice(0, 10) }} 收盤</div>
           </div>
         </div>
 
@@ -153,6 +335,67 @@ const tabs: { key: TabKey; label: string }[] = [
         >
           {{ isInWatchlist ? '★ 已追蹤' : '☆ 加入自選' }}
         </AppButton>
+      </div>
+
+      <!-- 指標條 -->
+      <div
+        v-if="q"
+        class="mt-4 grid grid-cols-3 gap-x-4 gap-y-2.5 border-t border-gray-100 pt-3 sm:grid-cols-4 lg:grid-cols-8"
+      >
+        <div class="stat-cell">
+          <span class="stat-k">昨收</span>
+          <span class="stat-v">{{ q.prevClose != null ? q.prevClose.toFixed(2) : '—' }}</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-k">開盤</span>
+          <span class="stat-v" :class="priceClass(q.open)">{{ q.open.toFixed(2) }}</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-k">最高</span>
+          <span class="stat-v" :class="priceClass(q.high)">{{ q.high.toFixed(2) }}</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-k">最低</span>
+          <span class="stat-v" :class="priceClass(q.low)">{{ q.low.toFixed(2) }}</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-k">振幅</span>
+          <span class="stat-v">{{ amplitude != null ? `${amplitude.toFixed(2)}%` : '—' }}</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-k">成交量</span>
+          <span class="stat-v">{{ Math.round(q.volume / 1000).toLocaleString() }}張</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-k">成交值</span>
+          <span class="stat-v">{{ fmtValue(q.value) }}</span>
+        </div>
+        <div class="stat-cell">
+          <span class="stat-k">成交筆數</span>
+          <span class="stat-v">{{ q.transactionCount != null ? q.transactionCount.toLocaleString() : '—' }}</span>
+        </div>
+      </div>
+
+      <!-- 同類股 -->
+      <div
+        v-if="peers.length"
+        class="mt-3 border-t border-gray-100 pt-3"
+      >
+        <div class="mb-2 text-xs font-semibold text-gray-400">同類股</div>
+        <div class="flex flex-wrap gap-2">
+          <router-link
+            v-for="p in peers"
+            :key="p.stockId"
+            :to="`/stocks/${p.stockId}`"
+            class="flex items-center gap-1.5 rounded-md border border-gray-100 px-2 py-1 text-xs hover:bg-gray-50"
+          >
+            <span class="text-gray-700">{{ p.stockName }}</span>
+            <span
+              class="font-mono"
+              :class="(p.changePct ?? 0) > 0 ? 'text-up' : (p.changePct ?? 0) < 0 ? 'text-down' : 'text-gray-400'"
+            >{{ p.changePct == null ? '—' : `${p.changePct > 0 ? '+' : ''}${p.changePct.toFixed(2)}%` }}</span>
+          </router-link>
+        </div>
       </div>
     </div>
 
@@ -188,13 +431,155 @@ const tabs: { key: TabKey; label: string }[] = [
             <KLineChart
               :data="quoteData"
               :interval="interval"
-              :height="300"
+              :height="380"
               @interval-change="onIntervalChange"
             />
-            <VolumeChart
-              :data="quoteData"
-              :height="80"
-            />
+          </template>
+        </div>
+
+        <!-- Tab: 基本面 -->
+        <div v-else-if="activeTab === 'fundamental'" class="space-y-5">
+          <LoadingSkeleton v-if="fundLoading" type="table" :rows="8" />
+
+          <!-- ETF：成分股 + 權重 -->
+          <template v-else-if="isEtf">
+            <div v-if="valuation?.dividendYield != null" class="kpi-grid">
+              <div class="kpi">
+                <span class="kpi-k">現金殖利率</span>
+                <span class="kpi-v">{{ valuation.dividendYield }}</span>
+                <span class="kpi-x">%</span>
+              </div>
+            </div>
+            <div class="fund-sec">
+              <div class="fund-hd-row">
+                <span class="fund-hd">成分股與權重</span>
+                <span class="fund-hd-side">{{ etf?.holdings.length ?? 0 }} 檔<span v-if="etf?.updatedDate"> · {{ etf.updatedDate.slice(0, 10) }}</span></span>
+              </div>
+              <div v-if="!etf?.holdings.length" class="fund-empty">無成分資料</div>
+              <table v-else class="fund-table etf-table">
+                <thead><tr><th>#</th><th>成分股</th><th>權重</th><th>權重占比</th></tr></thead>
+                <tbody>
+                  <tr v-for="(h, i) in etf.holdings" :key="h.stockId">
+                    <td class="num">{{ i + 1 }}</td>
+                    <td style="text-align:left">
+                      <router-link :to="`/stocks/${h.stockId}`" class="etf-link">{{ h.stockName }}</router-link>
+                      <span class="num" style="color:var(--muted);font-size:0.66rem;margin-left:0.35rem">{{ h.stockId }}</span>
+                    </td>
+                    <td class="num" style="font-weight:600">{{ h.weight?.toFixed(2) }}%</td>
+                    <td>
+                      <div class="etf-bar-track"><div class="etf-bar-fill" :style="{ width: `${Math.min(100, (h.weight ?? 0) / (etf.holdings[0]?.weight ?? 1) * 100)}%` }" /></div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </template>
+
+          <template v-else>
+            <!-- 估值 + 最新月營收 + EPS：重點數據卡 -->
+            <div class="kpi-grid">
+              <div class="kpi">
+                <span class="kpi-k">本益比 PE</span>
+                <span class="kpi-v">{{ valuation?.pe ?? '—' }}</span>
+                <span class="kpi-x">
+                  <template v-if="valuation?.pe != null">倍</template>
+                  <template v-else-if="valuation && valuation.ttmEps != null && valuation.ttmEps <= 0">近四季EPS {{ valuation.ttmEps }} 虧損</template>
+                  <template v-else>無 EPS 資料</template>
+                </span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-k">股價淨值比 PB</span>
+                <span class="kpi-v">{{ valuation?.pb ?? '—' }}</span>
+                <span class="kpi-x">倍</span>
+              </div>
+              <div class="kpi">
+                <span class="kpi-k">現金殖利率</span>
+                <span class="kpi-v">{{ valuation?.dividendYield != null ? valuation.dividendYield : '—' }}</span>
+                <span class="kpi-x">%</span>
+              </div>
+              <div class="kpi" v-if="latestFin">
+                <span class="kpi-k">EPS（{{ latestFin.period }}）</span>
+                <span class="kpi-v" :class="(latestFin.eps ?? 0) >= 0 ? 'is-up' : 'is-dn'">{{ latestFin.eps ?? '—' }}</span>
+                <span class="kpi-x">元</span>
+              </div>
+            </div>
+
+            <!-- 月營收趨勢 -->
+            <div class="fund-sec">
+              <div class="fund-hd-row">
+                <span class="fund-hd">月營收趨勢（近 {{ revBars.length }} 月，億）</span>
+                <span v-if="latestRev" class="fund-hd-side">
+                  最新 <b class="is-up">{{ fmtRevenue(latestRev.revenue) }}</b>
+                  · 年增 <b :class="(latestRev.yoyPct ?? 0) >= 0 ? 'is-up' : 'is-dn'">{{ pctStr(latestRev.yoyPct) }}</b>
+                </span>
+              </div>
+              <div v-if="!revBars.length" class="fund-empty">無營收資料</div>
+              <div v-else class="bar-chart">
+                <div v-for="r in revBars" :key="r.yearMonth" class="bc-col" :title="`${fmtYM(r.yearMonth)}: ${fmtRevenue(r.revenue)} (YoY ${pctStr(r.yoyPct)})`">
+                  <div class="bc-wrap">
+                    <div class="bc-bar" :class="(r.yoyPct ?? 0) >= 0 ? 'bc-up' : 'bc-dn'" :style="{ height: `${((r.revenue ?? 0) / maxRevenue) * 100}%` }" />
+                  </div>
+                  <span class="bc-x num">{{ r.yearMonth.slice(3) }}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 季 EPS 趨勢 + 獲利結構 -->
+            <div class="grid gap-5 md:grid-cols-2">
+              <div class="fund-sec">
+                <div class="fund-hd">季 EPS（近 {{ epsBars.length }} 季）</div>
+                <div v-if="!epsBars.length" class="fund-empty">無財報資料</div>
+                <div v-else class="bar-chart">
+                  <div v-for="f in epsBars" :key="f.period" class="bc-col" :title="`${f.period}: EPS ${f.eps}`">
+                    <div class="bc-wrap">
+                      <div class="bc-bar" :class="(f.eps ?? 0) >= 0 ? 'bc-up' : 'bc-dn'" :style="{ height: `${(Math.abs(f.eps ?? 0) / maxEps) * 100}%` }" />
+                    </div>
+                    <span class="bc-x num">{{ f.period.slice(2) }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="fund-sec" v-if="latestFin">
+                <div class="fund-hd">獲利結構（{{ latestFin.period }}）</div>
+                <div class="margin-bars">
+                  <div class="mbar" v-for="m in marginBars" :key="m.label">
+                    <div class="mbar-top"><span>{{ m.label }}</span><span class="num" :class="(m.value ?? 0) >= 0 ? 'is-up' : 'is-dn'">{{ m.value != null ? `${m.value}%` : '—' }}</span></div>
+                    <div class="mbar-track"><div class="mbar-fill" :style="{ width: `${Math.max(0, Math.min(100, m.value ?? 0))}%` }" /></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 股利 + 大戶 -->
+            <div class="grid gap-5 md:grid-cols-2">
+              <div class="fund-sec">
+                <div class="fund-hd">歷年股利（元/股）</div>
+                <div v-if="!dividends.length" class="fund-empty">無股利資料</div>
+                <table v-else class="fund-table">
+                  <thead><tr><th>年度</th><th>現金股利</th><th>股票股利</th><th>合計</th></tr></thead>
+                  <tbody>
+                    <tr v-for="d in dividends" :key="`${d.year}-${d.period}`">
+                      <td class="num">{{ d.year }}</td>
+                      <td class="num is-up">{{ d.cash.toFixed(2) }}</td>
+                      <td class="num">{{ d.stock.toFixed(2) }}</td>
+                      <td class="num" style="font-weight:600">{{ (d.cash + d.stock).toFixed(2) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="fund-sec">
+                <div class="fund-hd">大戶持股（持股 &gt;1000 張）</div>
+                <div v-if="!latestHolder" class="fund-empty">無大戶資料</div>
+                <div v-else class="holder-now">
+                  <div class="holder-bar-row">
+                    <span class="holder-pct is-up">{{ latestHolder.bigHolderPct }}%</span>
+                    <div class="holder-track"><div class="holder-fill" :style="{ width: `${latestHolder.bigHolderPct ?? 0}%` }" /></div>
+                  </div>
+                  <span class="holder-sub">{{ latestHolder.bigHolderCount?.toLocaleString() }} 位大戶 · 總股東 {{ latestHolder.totalHolders?.toLocaleString() }} 人</span>
+                </div>
+              </div>
+            </div>
+
+            <p class="fund-note">※ 趨勢資料（多月營收、多季 EPS、PE 河流圖）隨每日/每月排程累積後逐步補齊。</p>
           </template>
         </div>
 
@@ -301,6 +686,107 @@ const tabs: { key: TabKey; label: string }[] = [
           </template>
         </div>
 
+        <!-- Tab: 分點進出 -->
+        <div v-else-if="activeTab === 'broker'">
+          <div v-if="brokerLoading">
+            <p class="mb-3 text-center text-xs text-gray-400">
+              首次查詢需即時爬取分點資料，約需 10 秒，請稍候…
+            </p>
+            <LoadingSkeleton type="table" />
+          </div>
+          <div
+            v-else-if="!broker || (!broker.topBuy.length && !broker.topSell.length)"
+            class="py-8 text-center text-sm text-gray-400"
+          >
+            無分點資料
+          </div>
+          <div v-else>
+            <p class="mb-2 text-xs text-gray-400">點分點名稱可展開價位別明細</p>
+            <div class="grid gap-4 md:grid-cols-2">
+              <div>
+                <div class="mb-2 text-sm font-semibold text-up">買超分點</div>
+                <table class="w-full text-sm">
+                  <tbody>
+                    <tr
+                      v-for="(b, i) in broker.topBuy"
+                      :key="b.brokerName"
+                      class="cursor-pointer border-b border-gray-50 hover:bg-gray-50"
+                      :class="expandedBroker === b.brokerName && 'bg-up-soft'"
+                      @click="toggleBrokerDetail(b.brokerName)"
+                    >
+                      <td class="w-6 py-1.5 text-center text-xs text-gray-400">{{ i + 1 }}</td>
+                      <td class="py-1.5 text-gray-700">{{ fmtBroker(b.brokerName) }}</td>
+                      <td class="py-1.5 text-right font-mono text-up">{{ fmtShares(b.net) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <div class="mb-2 text-sm font-semibold text-down">賣超分點</div>
+                <table class="w-full text-sm">
+                  <tbody>
+                    <tr
+                      v-for="(b, i) in broker.topSell"
+                      :key="b.brokerName"
+                      class="cursor-pointer border-b border-gray-50 hover:bg-gray-50"
+                      :class="expandedBroker === b.brokerName && 'bg-up-soft'"
+                      @click="toggleBrokerDetail(b.brokerName)"
+                    >
+                      <td class="w-6 py-1.5 text-center text-xs text-gray-400">{{ i + 1 }}</td>
+                      <td class="py-1.5 text-gray-700">{{ fmtBroker(b.brokerName) }}</td>
+                      <td class="py-1.5 text-right font-mono text-down">{{ fmtShares(b.net) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- 價位別明細 -->
+            <div
+              v-if="expandedBroker"
+              class="mt-4 rounded-lg border border-gray-100 bg-gray-50/50 p-3"
+            >
+              <div class="mb-2 text-sm font-semibold text-gray-700">
+                {{ expandedBroker ? fmtBroker(expandedBroker) : "" }} — 價位別明細
+              </div>
+              <LoadingSkeleton
+                v-if="detailLoading"
+                type="table"
+                :rows="4"
+              />
+              <div
+                v-else-if="!brokerDetail || !brokerDetail.levels.length"
+                class="py-3 text-center text-xs text-gray-400"
+              >
+                無明細資料
+              </div>
+              <table
+                v-else
+                class="w-full text-sm"
+              >
+                <thead>
+                  <tr class="text-xs text-gray-400">
+                    <th class="py-1.5 text-left font-medium">價格</th>
+                    <th class="py-1.5 text-right font-medium">買進</th>
+                    <th class="py-1.5 text-right font-medium">賣出</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    v-for="lv in brokerDetail.levels"
+                    :key="lv.price"
+                    class="border-t border-gray-100"
+                  >
+                    <td class="py-1 font-mono text-gray-700">{{ lv.price.toFixed(2) }}</td>
+                    <td class="py-1 text-right font-mono text-up">{{ lv.buy ? lv.buy.toLocaleString() : '—' }}</td>
+                    <td class="py-1 text-right font-mono text-down">{{ lv.sell ? lv.sell.toLocaleString() : '—' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <!-- Tab: 相關新聞 -->
         <div v-else-if="activeTab === 'news'">
           <NewsFeed :stock-id="stockId" />
@@ -317,3 +803,72 @@ const tabs: { key: TabKey; label: string }[] = [
     </div>
   </div>
 </template>
+
+<style scoped>
+.stat-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+/* 基本面 */
+.kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
+@media (min-width: 640px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
+.kpi { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.7rem 0.85rem; border: 1px solid var(--bd); border-radius: 10px; background: var(--sf); }
+.kpi-k { font-size: 0.7rem; color: var(--muted); }
+.kpi-v { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 700; color: var(--txt); line-height: 1.1; }
+.kpi-x { font-size: 0.66rem; color: var(--muted); }
+
+.fund-sec { border: 1px solid var(--bd); border-radius: 12px; padding: 0.9rem 1rem; }
+.fund-hd { font-size: 0.8rem; font-weight: 700; color: var(--txt); margin-bottom: 0.7rem; }
+.fund-empty { font-size: 0.8rem; color: var(--muted); padding: 0.5rem 0; }
+
+.fund-hd-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.7rem; flex-wrap: wrap; gap: 0.5rem; }
+.fund-hd-side { font-size: 0.74rem; color: var(--muted); }
+.bar-chart { display: flex; align-items: flex-end; gap: 2px; height: 120px; }
+.bc-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+.bc-wrap { width: 100%; height: 96px; display: flex; align-items: flex-end; }
+.bc-bar { width: 100%; min-height: 2px; border-radius: 2px 2px 0 0; transition: height 0.4s ease; }
+.bc-up { background: linear-gradient(180deg, var(--up), var(--up-soft)); }
+.bc-dn { background: linear-gradient(180deg, var(--dn), var(--dn-soft)); }
+.bc-x { font-size: 0.5rem; color: var(--muted); white-space: nowrap; }
+
+.margin-bars { display: flex; flex-direction: column; gap: 0.65rem; }
+.mbar-top { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 0.25rem; color: #475569; }
+.mbar-track { height: 0.55rem; background: var(--bg); border-radius: 999px; overflow: hidden; }
+.mbar-fill { height: 100%; background: linear-gradient(90deg, var(--up-soft), var(--up)); border-radius: 999px; transition: width 0.4s ease; }
+
+.fund-table { width: 100%; font-size: 0.82rem; }
+.fund-table th { text-align: right; padding: 0.35rem 0.5rem; font-size: 0.7rem; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--bd); }
+.fund-table th:first-child { text-align: left; }
+.fund-table td { text-align: right; padding: 0.4rem 0.5rem; border-bottom: 1px solid #f1f5f9; }
+.fund-table td:first-child { text-align: left; color: var(--muted); }
+
+.holder-now { display: flex; flex-direction: column; gap: 0.5rem; }
+.holder-bar-row { display: flex; align-items: center; gap: 0.75rem; }
+.holder-pct { font-family: var(--font-mono); font-size: 1.7rem; font-weight: 700; }
+.holder-track { flex: 1; height: 0.6rem; background: var(--bg); border-radius: 999px; overflow: hidden; }
+.holder-fill { height: 100%; background: linear-gradient(90deg, var(--up-soft), var(--up)); border-radius: 999px; transition: width 0.4s ease; }
+.holder-sub { font-size: 0.72rem; color: var(--muted); }
+
+.fund-note { font-size: 0.72rem; color: var(--muted); }
+.is-up { color: var(--up); }
+.is-dn { color: var(--dn); }
+
+.etf-table td { padding: 0.45rem 0.5rem; }
+.etf-table td:first-child { color: var(--muted); width: 2rem; text-align: center; }
+.etf-link { color: var(--txt); font-weight: 600; text-decoration: none; }
+.etf-link:hover { color: var(--up); }
+.etf-bar-track { height: 0.5rem; background: var(--bg); border-radius: 999px; overflow: hidden; min-width: 80px; }
+.etf-bar-fill { height: 100%; background: linear-gradient(90deg, var(--up-soft), var(--up)); border-radius: 999px; }
+.stat-k {
+  font-size: 0.7rem;
+  color: #94a3b8;
+}
+.stat-v {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #334155;
+}
+</style>

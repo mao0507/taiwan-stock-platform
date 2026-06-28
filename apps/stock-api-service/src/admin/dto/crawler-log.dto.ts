@@ -122,10 +122,44 @@ export class TableHealthDto {
   missingDays: number;
 }
 
+export class MissingByTableDto {
+  @ApiProperty({ type: [String] })
+  daily_quotes: string[];
+
+  @ApiProperty({ type: [String] })
+  institutional_trading: string[];
+
+  @ApiProperty({ type: [String] })
+  margin_trading: string[];
+
+  @ApiProperty({ type: [String] })
+  sector_performance: string[];
+}
+
+export class CountAnomalyDto {
+  @ApiProperty()
+  tableName: string;
+
+  @ApiProperty()
+  label: string;
+
+  @ApiProperty()
+  date: string;
+
+  @ApiProperty()
+  count: number;
+
+  @ApiProperty()
+  expectedCount: number;
+}
+
 export class DataHealthDto {
   @ApiProperty({ type: () => [TableHealthDto] })
   tables: TableHealthDto[];
 
-  @ApiProperty({ type: [String] })
-  missingTradingDays: string[];
+  @ApiProperty({ type: () => MissingByTableDto })
+  missingByTable: MissingByTableDto;
+
+  @ApiProperty({ type: () => [CountAnomalyDto] })
+  countAnomalies: CountAnomalyDto[];
 }

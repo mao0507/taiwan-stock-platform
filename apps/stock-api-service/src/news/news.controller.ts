@@ -12,9 +12,9 @@ export class NewsController {
   constructor(private readonly service: NewsService) {}
 
   @Get('latest')
-  @ApiOperation({ summary: '最新新聞列表', description: '依來源或分類篩選最新新聞，最多 100 筆。' })
-  @ApiResponse({ status: 200, type: [NewsItemDto] })
-  getLatest(@Query() query: NewsLatestQueryDto): Promise<NewsItemDto[]> {
+  @ApiOperation({ summary: '最新新聞列表', description: '依來源或分類篩選最新新聞，支援分頁。' })
+  @ApiResponse({ status: 200, type: PaginatedNewsResponseDto })
+  getLatest(@Query() query: NewsLatestQueryDto): Promise<PaginatedNewsResponseDto> {
     return this.service.getLatest(query);
   }
 

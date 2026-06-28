@@ -114,12 +114,13 @@ function goToStock(id: string): void {
     ref="rootEl"
     class="space-y-6"
   >
-    <div class="flex items-center justify-between">
-      <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
-        自選股
-      </h1>
-      <span class="text-sm text-gray-400">{{ watchlist.length }} 支追蹤中</span>
-    </div>
+    <header class="page-head">
+      <div>
+        <h1 class="page-head-title">自選股</h1>
+        <div class="page-head-sub">WATCHLIST</div>
+      </div>
+      <div class="page-head-meta">{{ watchlist.length }} 支追蹤中</div>
+    </header>
 
     <div
       v-if="isLoading"

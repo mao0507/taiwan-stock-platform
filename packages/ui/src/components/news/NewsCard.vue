@@ -10,15 +10,16 @@ interface Props {
 
 const props = defineProps<Props>()
 
-const relativeTime = computed(() => {
-  const diff = Date.now() - new Date(props.news.publishedAt).getTime()
-  const mins = Math.floor(diff / 60_000)
-  if (mins < 1) return '剛剛'
-  if (mins < 60) return `${mins} 分鐘前`
-  const hours = Math.floor(mins / 60)
-  if (hours < 24) return `${hours} 小時前`
-  const days = Math.floor(hours / 24)
-  return `${days} 天前`
+// 來源 published_at 為台北時間，但 DB 以 UTC 標記（差 +8）。
+// 直接取 UTC 時鐘元件還原台北時間，並顯示絕對時間（非相對「剛剛」）。
+const displayTime = computed(() => {
+  const d = new Date(props.news.publishedAt)
+  if (Number.isNaN(d.getTime())) return ''
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0')
+  const dd = String(d.getUTCDate()).padStart(2, '0')
+  const hh = String(d.getUTCHours()).padStart(2, '0')
+  const mi = String(d.getUTCMinutes()).padStart(2, '0')
+  return `${mm}/${dd} ${hh}:${mi}`
 })
 
 const sourceLabel = computed(() =>
@@ -36,7 +37,7 @@ const sourceLabel = computed(() =>
     <div class="mb-1.5 flex items-center gap-2">
       <MopsAnnouncementTag :category="news.category" />
       <span class="text-xs text-gray-400">{{ sourceLabel }}</span>
-      <span class="ml-auto text-xs text-gray-400">{{ relativeTime }}</span>
+      <span class="ml-auto font-mono text-xs text-gray-400">{{ displayTime }}</span>
     </div>
     <p class="line-clamp-2 text-sm font-medium leading-snug text-gray-800 hover:text-up">
       {{ news.title }}

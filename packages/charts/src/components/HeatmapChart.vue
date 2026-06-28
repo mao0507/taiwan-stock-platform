@@ -12,7 +12,9 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), { height: 240 })
 
-const { chartContainer, setOption, isReady } = useECharts()
+const emit = defineEmits<{ select: [sectorName: string] }>()
+
+const { chartContainer, chartInstance, setOption, isReady } = useECharts()
 
 function changePctToColor(pct: number): string {
   if (pct >= 3) return '#D32F2F'
@@ -34,7 +36,7 @@ function buildOption(): ECOption {
 
   const treeData = props.data.map(d => ({
     name: d.sectorName,
-    value: d.value,
+    value: d.value || 1,
     changePct: d.changePct,
     itemStyle: {
       color: changePctToColor(d.changePct),
@@ -53,15 +55,11 @@ function buildOption(): ECOption {
       textStyle: { color: '#fff', fontSize: 12 },
       formatter: (params: unknown) => {
         const p = params as { data: { name: string; changePct: number; value: number } }
-        const { name, changePct, value } = p.data
+        const { name, changePct } = p.data
         const sign = changePct >= 0 ? '+' : ''
-        const val = value >= 1e8
-          ? `${(value / 1e8).toFixed(1)}億`
-          : `${(value / 1e4).toFixed(0)}萬`
         return `<div style="font-size:12px">
           <b>${name}</b><br/>
-          漲跌幅：<span style="color:${changePct >= 0 ? STOCK_COLORS.up : STOCK_COLORS.down}">${sign}${changePct.toFixed(2)}%</span><br/>
-          成交值：${val}
+          漲跌幅：<span style="color:${changePct >= 0 ? STOCK_COLORS.up : STOCK_COLORS.down}">${sign}${changePct.toFixed(2)}%</span>
         </div>`
       },
     },
@@ -88,13 +86,19 @@ function buildOption(): ECOption {
         },
         itemStyle: { gapWidth: 2, borderWidth: 0 },
         levels: [{ itemStyle: { gapWidth: 3 }, upperLabel: { show: false } }],
-        visibleMin: 300,
       },
     ],
   }
 }
 
-watch(isReady, ready => { if (ready) setOption(buildOption(), true) })
+watch(isReady, ready => {
+  if (!ready) return
+  setOption(buildOption(), true)
+  chartInstance.value?.on('click', (params: unknown) => {
+    const p = params as { data?: { name?: string } }
+    if (p.data?.name) emit('select', p.data.name)
+  })
+})
 watch(() => props.data, () => { if (isReady.value) setOption(buildOption(), true) })
 </script>
 

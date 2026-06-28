@@ -28,6 +28,13 @@ CRAWLER_MAP = {
     "margin_twse": ("crawlers.quote.margin_twse", "MarginTradingCrawler"),
     "margin_tpex": ("crawlers.quote.margin_tpex", "MarginTradingTPEXCrawler"),
     "sector": ("crawlers.quote.sector", "SectorCrawler"),
+    "broker": ("crawlers.quote.broker", "BrokerCrawler"),
+    "revenue": ("crawlers.fundamental.fundamentals", "MonthlyRevenueCrawler"),
+    "financials": ("crawlers.fundamental.fundamentals", "FinancialStatementCrawler"),
+    "dividend": ("crawlers.fundamental.fundamentals", "DividendCrawler"),
+    "valuation": ("crawlers.fundamental.fundamentals", "ValuationCrawler"),
+    "exdividend": ("crawlers.fundamental.fundamentals", "ExDividendCalendarCrawler"),
+    "holders": ("crawlers.fundamental.fundamentals", "ShareholderDispersionCrawler"),
     "mops": ("crawlers.news.mops", "MOPSNewsCrawler"),
 }
 

@@ -87,6 +87,10 @@ class MarketIndexModel(Base):
     flat_count = Column(Integer, nullable=False)
     limit_up_count = Column(Integer, nullable=False)
     limit_down_count = Column(Integer, nullable=False)
+    taiex_open = Column(Numeric(12, 2), nullable=True)
+    taiex_high = Column(Numeric(12, 2), nullable=True)
+    taiex_low = Column(Numeric(12, 2), nullable=True)
+    taiex_prev_close = Column(Numeric(12, 2), nullable=True)
 
 
 class InstitutionalTradingModel(Base):
@@ -139,6 +143,114 @@ class SectorPerformanceModel(Base):
     change_pct = Column(Numeric(8, 2), nullable=False)
     volume = Column(BigInteger, nullable=True)
     value = Column(BigInteger, nullable=True)
+
+
+class BrokerTradingModel(Base):
+    __tablename__ = "broker_trading"
+    __table_args__ = (
+        UniqueConstraint("date", "stock_id", "broker_name", name="uq_broker_date_stock_name"),
+    )
+
+    date = Column(Date, primary_key=True)
+    stock_id = Column(String(10), primary_key=True)
+    broker_name = Column(String(60), primary_key=True)
+    buy = Column(BigInteger, nullable=False, default=0)
+    sell = Column(BigInteger, nullable=False, default=0)
+    net = Column(BigInteger, nullable=False, default=0)
+
+
+class BrokerTradingDetailModel(Base):
+    __tablename__ = "broker_trading_detail"
+    __table_args__ = (
+        UniqueConstraint(
+            "date", "stock_id", "broker_name", "price",
+            name="uq_broker_detail_date_stock_name_price",
+        ),
+    )
+
+    date = Column(Date, primary_key=True)
+    stock_id = Column(String(10), primary_key=True)
+    broker_name = Column(String(60), primary_key=True)
+    price = Column(Numeric(12, 2), primary_key=True)
+    buy = Column(BigInteger, nullable=False, default=0)
+    sell = Column(BigInteger, nullable=False, default=0)
+
+
+class MonthlyRevenueModel(Base):
+    __tablename__ = "monthly_revenue"
+    __table_args__ = (UniqueConstraint("stock_id", "year_month", name="uq_revenue"),)
+    stock_id = Column(String(10), primary_key=True)
+    year_month = Column(String(6), primary_key=True)
+    revenue = Column(BigInteger)
+    mom_pct = Column(Numeric(10, 2))
+    yoy_pct = Column(Numeric(10, 2))
+    cum_revenue = Column(BigInteger)
+    cum_yoy_pct = Column(Numeric(10, 2))
+
+
+class FinancialStatementModel(Base):
+    __tablename__ = "financial_statements"
+    __table_args__ = (UniqueConstraint("stock_id", "year", "quarter", name="uq_fin"),)
+    stock_id = Column(String(10), primary_key=True)
+    year = Column(Integer, primary_key=True)
+    quarter = Column(Integer, primary_key=True)
+    revenue = Column(BigInteger)
+    gross_profit = Column(BigInteger)
+    op_income = Column(BigInteger)
+    pretax_income = Column(BigInteger)
+    net_income = Column(BigInteger)
+    eps = Column(Numeric(8, 2))
+
+
+class DividendModel(Base):
+    __tablename__ = "dividends"
+    __table_args__ = (UniqueConstraint("stock_id", "dividend_year", "period", name="uq_div"),)
+    stock_id = Column(String(10), primary_key=True)
+    dividend_year = Column(String(10), primary_key=True)
+    period = Column(String(10), primary_key=True)
+    cash_dividend = Column(Numeric(10, 4))
+    stock_dividend = Column(Numeric(10, 4))
+
+
+class ValuationModel(Base):
+    __tablename__ = "valuations"
+    __table_args__ = (UniqueConstraint("date", "stock_id", name="uq_val"),)
+    date = Column(Date, primary_key=True)
+    stock_id = Column(String(10), primary_key=True)
+    pe = Column(Numeric(10, 2))
+    pb = Column(Numeric(10, 2))
+    dividend_yield = Column(Numeric(8, 2))
+
+
+class ShareholderDispersionModel(Base):
+    __tablename__ = "shareholder_dispersion"
+    __table_args__ = (UniqueConstraint("date", "stock_id", name="uq_disp"),)
+    date = Column(Date, primary_key=True)
+    stock_id = Column(String(10), primary_key=True)
+    big_holder_pct = Column(Numeric(8, 2))
+    big_holder_count = Column(Integer)
+    total_holders = Column(Integer)
+
+
+class ExDividendCalendarModel(Base):
+    __tablename__ = "ex_dividend_calendar"
+    __table_args__ = (UniqueConstraint("ex_date", "stock_id", name="uq_exdiv"),)
+    ex_date = Column(Date, primary_key=True)
+    stock_id = Column(String(10), primary_key=True)
+    stock_name = Column(String(50))
+    cash_dividend = Column(Numeric(10, 4))
+    stock_dividend_ratio = Column(Numeric(12, 8))
+
+
+class ETFHoldingModel(Base):
+    __tablename__ = "etf_holdings"
+    __table_args__ = (UniqueConstraint("etf_id", "stock_id", name="uq_etf_holding"),)
+    etf_id = Column(String(10), primary_key=True)
+    stock_id = Column(String(10), primary_key=True)
+    stock_name = Column(String(50))
+    weight = Column(Numeric(6, 2))
+    shares = Column(BigInteger)
+    updated_date = Column(Date)
 
 
 class NewsModel(Base):

@@ -6,6 +6,8 @@ import { MarketModule } from '@/market/market.module';
 import { StocksModule } from '@/stocks/stocks.module';
 import { InstitutionalModule } from '@/institutional/institutional.module';
 import { MarginModule } from '@/margin/margin.module';
+import { BrokerModule } from '@/broker/broker.module';
+import { FundamentalsModule } from '@/fundamentals/fundamentals.module';
 import { ScreenerModule } from '@/screener/screener.module';
 import { NewsModule } from '@/news/news.module';
 import { AdminModule } from '@/admin/admin.module';
@@ -20,6 +22,8 @@ import { HealthController } from '@/common/health/health.controller';
     StocksModule,
     InstitutionalModule,
     MarginModule,
+    BrokerModule,
+    FundamentalsModule,
     ScreenerModule,
     NewsModule,
     AdminModule,

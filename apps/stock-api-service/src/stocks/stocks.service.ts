@@ -48,7 +48,25 @@ export class StocksService {
       order: { date: 'DESC' },
     });
 
-    return { ...stock, latestQuote: latest ?? null };
+    return { ...stock, latestQuote: latest ? this.mapQuote(latest) : null };
+  }
+
+  private mapQuote(r: DailyQuoteEntity) {
+    const close = Number(r.close);
+    const change = r.change != null ? Number(r.change) : null;
+    return {
+      date: String(r.date),
+      open: Number(r.open),
+      high: Number(r.high),
+      low: Number(r.low),
+      close,
+      volume: Number(r.volume),
+      value: Number(r.value),
+      change,
+      changePct: r.changePct != null ? Number(r.changePct) : null,
+      transactionCount: r.transactionCount != null ? Number(r.transactionCount) : null,
+      prevClose: change != null ? Math.round((close - change) * 100) / 100 : null,
+    };
   }
 
   async getQuote(id: string, query: { interval?: string; from?: string; to?: string; limit?: number }) {

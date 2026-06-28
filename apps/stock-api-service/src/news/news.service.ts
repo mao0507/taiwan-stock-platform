@@ -15,16 +15,21 @@ export class NewsService {
     private readonly relationRepo: Repository<NewsStockRelationEntity>,
   ) {}
 
-  async getLatest(query: NewsLatestQueryDto): Promise<NewsItemDto[]> {
+  async getLatest(query: NewsLatestQueryDto): Promise<PaginatedNewsResponseDto> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const offset = (page - 1) * limit;
+
     const qb = this.newsRepo
       .createQueryBuilder('n')
       .orderBy('n.published_at', 'DESC')
-      .limit(query.limit ?? 20);
+      .limit(limit)
+      .offset(offset);
 
     if (query.source) qb.andWhere('n.source = :source', { source: query.source });
     if (query.category) qb.andWhere('n.category = :category', { category: query.category });
 
-    const rows = await qb.getMany();
+    const [rows, total] = await qb.getManyAndCount();
     const ids = rows.map(r => r.id);
 
     const relations = ids.length
@@ -41,17 +46,22 @@ export class NewsService {
       stockMap.set(rel.newsId, list);
     }
 
-    return rows.map(n => ({
-      id: n.id,
-      title: n.title,
-      summary: n.summary,
-      source: n.source,
-      url: n.url,
-      publishedAt: n.publishedAt,
-      category: n.category,
-      isMopsPermanent: n.isMopsPermanent,
-      relatedStocks: stockMap.get(n.id) ?? [],
-    }));
+    return {
+      items: rows.map(n => ({
+        id: n.id,
+        title: n.title,
+        summary: n.summary,
+        source: n.source,
+        url: n.url,
+        publishedAt: n.publishedAt,
+        category: n.category,
+        isMopsPermanent: n.isMopsPermanent,
+        relatedStocks: stockMap.get(n.id) ?? [],
+      })),
+      total,
+      page,
+      limit,
+    };
   }
 
   async getMops(query: MopsQueryDto): Promise<PaginatedNewsResponseDto> {

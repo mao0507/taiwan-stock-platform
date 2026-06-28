@@ -9,7 +9,7 @@ export interface Stock {
 }
 
 export interface StockLatestQuote extends Stock {
-  latestQuote: DailyQuote | null
+  latestQuote: LatestQuote | null
 }
 
 export interface DailyQuote {
@@ -20,6 +20,13 @@ export interface DailyQuote {
   close: number
   volume: number
   changePct: number | null
+}
+
+export interface LatestQuote extends DailyQuote {
+  value: number
+  change: number | null
+  transactionCount: number | null
+  prevClose: number | null
 }
 
 export interface Institutional {
@@ -64,6 +71,145 @@ export interface MarginRankingItem {
   marginChange: number
   marginChangeRate: number
   latestClose: number
+}
+
+export interface BrokerItem {
+  brokerName: string
+  buy: number
+  sell: number
+  net: number
+}
+
+export interface BrokerRanking {
+  stockId: string
+  date: string | null
+  topBuy: BrokerItem[]
+  topSell: BrokerItem[]
+}
+
+export interface BrokerTop {
+  brokerName: string
+  net: number
+}
+
+export interface BrokerOverviewRow {
+  stockId: string
+  stockName: string
+  brokerCount: number
+  topBuy: BrokerTop[]
+  topSell: BrokerTop[]
+}
+
+export interface BrokerOverview {
+  date: string | null
+  rows: BrokerOverviewRow[]
+}
+
+export interface BrokerLeaderItem {
+  brokerName: string
+  net: number
+  stockCount: number
+}
+
+export interface BrokerLeaderboard {
+  date: string | null
+  topBuy: BrokerLeaderItem[]
+  topSell: BrokerLeaderItem[]
+}
+
+export interface BrokerStockItem {
+  stockId: string
+  stockName: string
+  buy: number
+  sell: number
+  net: number
+}
+
+export interface BrokerHistoryItem {
+  date: string
+  net: number
+}
+
+export interface BrokerProfile {
+  brokerName: string
+  date: string | null
+  buys: BrokerStockItem[]
+  sells: BrokerStockItem[]
+  history: BrokerHistoryItem[]
+}
+
+export interface RevenueItem {
+  yearMonth: string
+  revenue: number | null
+  momPct: number | null
+  yoyPct: number | null
+  cumYoyPct: number | null
+}
+
+export interface FinancialItem {
+  period: string
+  revenue: number | null
+  grossMargin: number | null
+  opMargin: number | null
+  netMargin: number | null
+  eps: number | null
+}
+
+export interface DividendItem {
+  year: string
+  period: string
+  cash: number
+  stock: number
+}
+
+export interface Valuation {
+  date: string | null
+  pe: number | null
+  pb: number | null
+  dividendYield: number | null
+  ttmEps: number | null
+  history: { date: string; pe: number }[]
+}
+
+export interface HolderItem {
+  date: string
+  bigHolderPct: number | null
+  bigHolderCount: number | null
+  totalHolders: number | null
+}
+
+export interface EtfHolding {
+  stockId: string
+  stockName: string | null
+  weight: number | null
+  shares: number | null
+}
+
+export interface EtfHoldings {
+  isEtf: boolean
+  updatedDate?: string | null
+  holdings: EtfHolding[]
+}
+
+export interface ExDividendItem {
+  exDate: string
+  stockId: string
+  stockName: string | null
+  cashDividend: number | null
+  stockDividendRatio: number | null
+}
+
+export interface BrokerPriceLevel {
+  price: number
+  buy: number
+  sell: number
+}
+
+export interface BrokerDetail {
+  stockId: string
+  brokerName: string
+  date: string | null
+  levels: BrokerPriceLevel[]
 }
 
 export interface HighRatioItem {

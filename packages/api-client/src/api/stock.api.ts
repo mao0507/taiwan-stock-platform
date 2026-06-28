@@ -1,8 +1,10 @@
 import type {
-  MarketOverview, SectorHeatmapItem, MarketHistoryItem, MarketHistoryParams,
+  MarketOverview, SectorHeatmapItem, MarketHistoryItem, MarketHistoryParams, SectorStocks,
   StockLatestQuote, StockSearchItem, DailyQuote, QuoteParams,
   Institutional, InstitutionalParams, InstitutionalRankingItem,
   Margin, MarginParams, MarginRankingItem, HighRatioItem,
+  BrokerRanking, BrokerOverview, BrokerLeaderboard, BrokerDetail, BrokerProfile,
+  RevenueItem, FinancialItem, DividendItem, Valuation, HolderItem, ExDividendItem, EtfHoldings,
   ContinuousItem, NewsItem, NewsParams, MopsParams,
   ScreenerFilter, ScreenerResponse, PaginatedResponse, Market,
 } from '@taiwan-stock/types'
@@ -16,6 +18,11 @@ export const stockApi = {
 
   async getMarketHeatmap(): Promise<{ date: string; sectors: SectorHeatmapItem[] }> {
     const { data } = await stockApiClient.get('/api/market/heatmap')
+    return data
+  },
+
+  async getSectorStocks(sector: string): Promise<SectorStocks> {
+    const { data } = await stockApiClient.get('/api/market/sector-stocks', { params: { sector } })
     return data
   },
 
@@ -72,6 +79,70 @@ export const stockApi = {
     date?: string; order?: string; market?: Market; limit?: number
   } = {}): Promise<MarginRankingItem[]> {
     const { data } = await stockApiClient.get('/api/margin/ranking', { params })
+    return data
+  },
+
+  async getBrokerRanking(params: {
+    stockId: string; date?: string; limit?: number
+  }): Promise<BrokerRanking> {
+    // 冷門股可能觸發即時爬取，需較長 timeout
+    const { data } = await stockApiClient.get('/api/broker/ranking', { params, timeout: 35_000 })
+    return data
+  },
+
+  async getBrokerOverview(): Promise<BrokerOverview> {
+    const { data } = await stockApiClient.get('/api/broker/overview')
+    return data
+  },
+
+  // ── 基本面
+  async ensureFundamentals(id: string): Promise<void> {
+    // 歷史稀疏時觸發即時補抓，timeout 拉長
+    await stockApiClient.get(`/api/stocks/${id}/ensure`, { timeout: 35_000 })
+  },
+  async getRevenue(id: string): Promise<RevenueItem[]> {
+    const { data } = await stockApiClient.get(`/api/stocks/${id}/revenue`)
+    return data
+  },
+  async getFinancials(id: string): Promise<FinancialItem[]> {
+    const { data } = await stockApiClient.get(`/api/stocks/${id}/financials`)
+    return data
+  },
+  async getDividends(id: string): Promise<DividendItem[]> {
+    const { data } = await stockApiClient.get(`/api/stocks/${id}/dividends`)
+    return data
+  },
+  async getValuation(id: string): Promise<Valuation> {
+    const { data } = await stockApiClient.get(`/api/stocks/${id}/valuation`)
+    return data
+  },
+  async getHolders(id: string): Promise<HolderItem[]> {
+    const { data } = await stockApiClient.get(`/api/stocks/${id}/holders`)
+    return data
+  },
+  async getEtfHoldings(id: string): Promise<EtfHoldings> {
+    const { data } = await stockApiClient.get(`/api/stocks/${id}/etf-holdings`, { timeout: 30_000 })
+    return data
+  },
+  async getExDividendCalendar(from: string, to: string): Promise<ExDividendItem[]> {
+    const { data } = await stockApiClient.get('/api/calendar/ex-dividend', { params: { from, to } })
+    return data
+  },
+
+  async getBrokerLeaderboard(params: { limit?: number } = {}): Promise<BrokerLeaderboard> {
+    const { data } = await stockApiClient.get('/api/broker/leaderboard', { params })
+    return data
+  },
+
+  async getBrokerDetail(params: {
+    stockId: string; brokerName: string; date?: string
+  }): Promise<BrokerDetail> {
+    const { data } = await stockApiClient.get('/api/broker/detail', { params })
+    return data
+  },
+
+  async getBrokerProfile(params: { brokerName: string }): Promise<BrokerProfile> {
+    const { data } = await stockApiClient.get('/api/broker/profile', { params })
     return data
   },
 

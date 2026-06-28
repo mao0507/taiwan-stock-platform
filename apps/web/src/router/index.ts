@@ -34,10 +34,28 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '融資融券' },
       },
       {
+        path: 'brokers',
+        name: 'brokers',
+        component: () => import('@/views/Broker/index.vue'),
+        meta: { title: '分點總覽' },
+      },
+      {
+        path: 'brokers/b/:name',
+        name: 'broker-profile',
+        component: () => import('@/views/BrokerProfile/index.vue'),
+        meta: { title: '分點檔案' },
+      },
+      {
         path: 'screener',
         name: 'screener',
         component: () => import('@/views/Screener/index.vue'),
         meta: { title: '選股篩選器' },
+      },
+      {
+        path: 'calendar',
+        name: 'calendar',
+        component: () => import('@/views/Calendar/index.vue'),
+        meta: { title: '除權息行事曆' },
       },
       {
         path: 'watchlist',

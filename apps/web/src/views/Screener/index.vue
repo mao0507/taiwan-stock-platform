@@ -152,11 +152,13 @@ function fmtAmt(v: number | null): string {
     ref="rootEl"
     class="space-y-6"
   >
-    <div class="flex items-center justify-between">
-      <h1 class="font-display text-xl font-bold tracking-tight text-gray-900">
-        選股篩選器
-      </h1>
-    </div>
+    <header class="page-head">
+      <div>
+        <h1 class="page-head-title">選股篩選器</h1>
+        <div class="page-head-sub">SCREENER</div>
+      </div>
+      <div class="page-head-meta">多條件篩選台股</div>
+    </header>
 
     <div class="card">
       <div class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
