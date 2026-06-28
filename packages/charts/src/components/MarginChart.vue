@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { watch, ref, computed } from 'vue'
 import type { Margin } from '@taiwan-stock/types'
 import { useECharts } from '../composables/useECharts'
 import { STOCK_COLORS, BASE_ECHARTS_OPTION, MARGIN_COLORS } from '../theme/echarts-theme'
@@ -12,32 +12,32 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), { height: 240 })
 
-const { chartContainer, setOption, isReady } = useECharts()
+const { chartContainer, chartInstance, setOption, isReady } = useECharts()
 
-function fmt(v: number): string {
-  if (Math.abs(v) >= 1e4) return `${(v / 1e4).toFixed(1)} 萬`
-  return `${v.toLocaleString()}`
+// hover 資訊列
+const hoverIndex = ref<number | null>(null)
+const legend = computed(() => {
+  if (!props.data.length) return null
+  const i = hoverIndex.value ?? props.data.length - 1
+  return props.data[i] ?? props.data[props.data.length - 1]
+})
+
+function fmtLots(v: number): string {
+  if (Math.abs(v) >= 1e4) return `${(v / 1e4).toFixed(1)}萬`
+  return v.toLocaleString()
+}
+function fmtChange(v: number): string {
+  return `${v >= 0 ? '+' : ''}${v.toLocaleString()}`
 }
 
 function buildOption(): ECOption {
   if (!props.data.length) return {}
 
   const dates = props.data.map(d => d.date)
-  const marginBalance = props.data.map(d => d.marginBalance)
-  const shortBalance = props.data.map(d => d.shortBalance)
-  const marginChange = props.data.map(d => d.marginChange)
-  const shortChange = props.data.map(d => d.shortChange)
 
   return {
     ...BASE_ECHARTS_OPTION,
-    legend: {
-      show: true,
-      top: 0,
-      right: 0,
-      data: ['融資餘額', '融券餘額', '融資增減', '融券增減'],
-      textStyle: { color: STOCK_COLORS.text, fontSize: 11 },
-    },
-    grid: { top: 32, right: 60, bottom: 36, left: 72 },
+    grid: { top: 12, right: 64, bottom: 36, left: 64 },
     xAxis: {
       ...(BASE_ECHARTS_OPTION.xAxis as object),
       data: dates,
@@ -50,20 +50,19 @@ function buildOption(): ECOption {
     yAxis: [
       {
         ...(BASE_ECHARTS_OPTION.yAxis as object),
-        name: '張',
+        name: '融資(張)',
+        nameTextStyle: { color: MARGIN_COLORS.margin, fontSize: 10 },
         axisLabel: {
           color: STOCK_COLORS.textLight,
           fontSize: 10,
-          formatter: (v: number) => {
-            if (v >= 1e4) return `${(v / 1e4).toFixed(0)}萬`
-            return String(v)
-          },
+          formatter: (v: number) => (v >= 1e4 ? `${(v / 1e4).toFixed(0)}萬` : String(v)),
         },
       },
       {
         type: 'value',
-        name: '增減(張)',
-        nameTextStyle: { color: STOCK_COLORS.textLight, fontSize: 10 },
+        name: '融券(張)',
+        nameTextStyle: { color: MARGIN_COLORS.short, fontSize: 10 },
+        position: 'right',
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: STOCK_COLORS.textLight, fontSize: 10 },
@@ -75,74 +74,72 @@ function buildOption(): ECOption {
         name: '融資餘額',
         type: 'line',
         yAxisIndex: 0,
-        data: marginBalance,
+        data: props.data.map(d => d.marginBalance),
         smooth: true,
         lineStyle: { color: MARGIN_COLORS.margin, width: 2 },
         itemStyle: { color: MARGIN_COLORS.margin },
         symbol: 'none',
-        areaStyle: { color: MARGIN_COLORS.increase, origin: 'auto' },
+        areaStyle: { color: MARGIN_COLORS.increase },
       },
       {
         name: '融券餘額',
         type: 'line',
-        yAxisIndex: 0,
-        data: shortBalance,
+        yAxisIndex: 1,
+        data: props.data.map(d => d.shortBalance),
         smooth: true,
         lineStyle: { color: MARGIN_COLORS.short, width: 2 },
         itemStyle: { color: MARGIN_COLORS.short },
         symbol: 'none',
       },
-      {
-        name: '融資增減',
-        type: 'bar',
-        yAxisIndex: 1,
-        data: marginChange.map(v => ({
-          value: v,
-          itemStyle: {
-            color: v >= 0 ? STOCK_COLORS.upMid : STOCK_COLORS.downMid,
-          },
-        })),
-        barMaxWidth: 8,
-        stack: 'change',
-      },
-      {
-        name: '融券增減',
-        type: 'bar',
-        yAxisIndex: 1,
-        data: shortChange.map(v => ({
-          value: v,
-          itemStyle: {
-            color: v >= 0 ? STOCK_COLORS.downMid : STOCK_COLORS.upMid,
-          },
-        })),
-        barMaxWidth: 8,
-        stack: 'change',
-      },
     ],
     tooltip: {
       ...(BASE_ECHARTS_OPTION.tooltip as object),
       formatter: (params: unknown) => {
-        const ps = params as { dataIndex: number; seriesName: string; value: number }[]
+        const ps = params as { dataIndex: number }[]
         if (!ps.length) return ''
         const d = props.data[ps[0]!.dataIndex]
         if (!d) return ''
         return `<div style="font-size:12px">
           <div style="color:#aaa;margin-bottom:4px">${d.date}</div>
-          <div>融資餘額：<b>${fmt(d.marginBalance)} 張</b></div>
-          <div>融資增減：<b style="color:${d.marginChange >= 0 ? STOCK_COLORS.up : STOCK_COLORS.down}">${d.marginChange >= 0 ? '+' : ''}${fmt(d.marginChange)}</b></div>
-          <div>融券餘額：<b>${fmt(d.shortBalance)} 張</b></div>
-          <div>融券增減：<b style="color:${d.shortChange >= 0 ? STOCK_COLORS.up : STOCK_COLORS.down}">${d.shortChange >= 0 ? '+' : ''}${fmt(d.shortChange)}</b></div>
-          ${d.ratio != null ? `<div>券資比：<b>${d.ratio.toFixed(1)}%</b></div>` : ''}
+          <div>融資餘額：<b style="color:${MARGIN_COLORS.margin}">${fmtLots(d.marginBalance)} 張</b></div>
+          <div>融券餘額：<b style="color:${MARGIN_COLORS.short}">${fmtLots(d.shortBalance)} 張</b></div>
         </div>`
       },
     },
   }
 }
 
-watch(isReady, ready => { if (ready) setOption(buildOption(), true) })
+function bindHover(): void {
+  const zr = chartInstance.value?.getZr()
+  zr?.on('mousemove', (e: { offsetX: number; offsetY: number }) => {
+    const inst = chartInstance.value
+    if (!inst) return
+    const p = inst.convertFromPixel({ seriesIndex: 0 }, [e.offsetX, e.offsetY]) as number[]
+    const idx = Math.round(p?.[0] ?? -1)
+    hoverIndex.value = idx >= 0 && idx < props.data.length ? idx : null
+  })
+  zr?.on('mouseout', () => { hoverIndex.value = null })
+}
+
+watch(isReady, ready => { if (ready) { setOption(buildOption(), true); bindHover() } })
 watch(() => props.data, () => { if (isReady.value) setOption(buildOption(), true) })
 </script>
 
 <template>
-  <div ref="chartContainer" :style="{ height: `${height}px` }" class="w-full" />
+  <div class="flex flex-col gap-1">
+    <!-- hover 資訊列 -->
+    <div
+      v-if="legend"
+      class="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-1 font-mono text-xs"
+    >
+      <span class="text-gray-400">{{ legend.date }}</span>
+      <span>融資 <b :style="{ color: MARGIN_COLORS.margin }">{{ fmtLots(legend.marginBalance) }}張</b></span>
+      <span :class="legend.marginChange >= 0 ? 'text-up' : 'text-down'">({{ fmtChange(legend.marginChange) }})</span>
+      <span>融券 <b :style="{ color: MARGIN_COLORS.short }">{{ fmtLots(legend.shortBalance) }}張</b></span>
+      <span :class="legend.shortChange >= 0 ? 'text-up' : 'text-down'">({{ fmtChange(legend.shortChange) }})</span>
+      <span v-if="legend.ratio != null" class="text-gray-500">券資比 {{ legend.ratio.toFixed(2) }}%</span>
+    </div>
+
+    <div ref="chartContainer" :style="{ height: `${height}px` }" class="w-full" />
+  </div>
 </template>

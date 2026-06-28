@@ -96,6 +96,8 @@ services:
       REQUEST_DELAY_MAX: ${REQUEST_DELAY_MAX:-3.0}
       ALERT_EMAIL: ${ALERT_EMAIL:-}
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
+      INTERNAL_KEY: ${INTERNAL_KEY:-change-me-internal-key}
+      INTERNAL_PORT: 8081
     volumes:
       - crawler_logs:/app/logs
     depends_on:
@@ -120,6 +122,8 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
       ADMIN_API_KEY: ${ADMIN_API_KEY}
+      CRAWLER_INTERNAL_URL: http://crawler-service:8081
+      INTERNAL_KEY: ${INTERNAL_KEY:-change-me-internal-key}
     ports:
       - "3002:3002"
     depends_on:

@@ -5,11 +5,20 @@ describe('MarketService', () => {
   let service: MarketService;
   let marketIndexRepo: { findOne: jest.Mock; createQueryBuilder: jest.Mock };
   let sectorRepo: { find: jest.Mock };
+  let stockRepo: { createQueryBuilder: jest.Mock };
+  let quoteRepo: { createQueryBuilder: jest.Mock };
 
   beforeEach(() => {
     marketIndexRepo = { findOne: jest.fn(), createQueryBuilder: jest.fn() };
     sectorRepo = { find: jest.fn() };
-    service = new MarketService(marketIndexRepo as never, sectorRepo as never);
+    stockRepo = { createQueryBuilder: jest.fn() };
+    quoteRepo = { createQueryBuilder: jest.fn() };
+    service = new MarketService(
+      marketIndexRepo as never,
+      sectorRepo as never,
+      stockRepo as never,
+      quoteRepo as never,
+    );
   });
 
   describe('getOverview', () => {

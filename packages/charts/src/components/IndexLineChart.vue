@@ -38,33 +38,31 @@ function buildOption(): ECOption {
   const last = closes[closes.length - 1] ?? 0
   const isUp = last >= first
   const lineColor = isUp ? STOCK_COLORS.up : STOCK_COLORS.down
-
-  const minVal = Math.min(...closes)
-  const maxVal = Math.max(...closes)
-  const minIdx = closes.indexOf(minVal)
-  const maxIdx = closes.indexOf(maxVal)
+  const areaTop = isUp ? 'rgba(230,57,80,0.15)' : 'rgba(16,183,122,0.15)'
 
   return {
     ...BASE_ECHARTS_OPTION,
-    grid: { top: 20, right: 16, bottom: 40, left: 72 },
+    grid: { top: 16, right: 20, bottom: 36, left: 76 },
     xAxis: {
       ...(BASE_ECHARTS_OPTION.xAxis as object),
       data: dates,
       boundaryGap: false,
       axisLabel: {
         color: STOCK_COLORS.textLight,
-        fontSize: 11,
+        fontSize: 13,
         showMaxLabel: true,
         showMinLabel: true,
+        interval: Math.floor(dates.length / 4),
       },
     },
     yAxis: {
       ...(BASE_ECHARTS_OPTION.yAxis as object),
       min: (v: { min: number }) => Math.floor(v.min * 0.998),
       max: (v: { max: number }) => Math.ceil(v.max * 1.002),
+      splitNumber: 4,
       axisLabel: {
         color: STOCK_COLORS.textLight,
-        fontSize: 11,
+        fontSize: 13,
         formatter: (v: number) => v.toLocaleString(),
       },
     },
@@ -72,37 +70,21 @@ function buildOption(): ECOption {
       {
         type: 'line',
         data: closes,
-        smooth: 0.3,
-        symbol: 'none',
-        lineStyle: { color: lineColor, width: 2 },
-        itemStyle: { color: lineColor },
+        smooth: 0.4,
+        symbol: 'circle',
+        symbolSize: (_, params: { dataIndex: number }) =>
+          params.dataIndex === closes.length - 1 ? 6 : 0,
+        lineStyle: { color: lineColor, width: 2.5 },
+        itemStyle: { color: lineColor, borderWidth: 2, borderColor: '#fff' },
         areaStyle: {
           color: {
             type: 'linear',
             x: 0, y: 0, x2: 0, y2: 1,
             colorStops: [
-              { offset: 0, color: lineColor.replace(')', ', 0.25)').replace('rgb', 'rgba') },
+              { offset: 0, color: areaTop },
               { offset: 1, color: 'rgba(255,255,255,0)' },
             ],
           },
-        },
-        markPoint: {
-          symbol: 'pin',
-          symbolSize: 36,
-          data: [
-            {
-              name: 'max',
-              coord: [maxIdx, maxVal],
-              itemStyle: { color: STOCK_COLORS.up },
-              label: { formatter: () => maxVal.toFixed(0) },
-            },
-            {
-              name: 'min',
-              coord: [minIdx, minVal],
-              itemStyle: { color: STOCK_COLORS.down },
-              label: { formatter: () => minVal.toFixed(0) },
-            },
-          ],
         },
       },
     ],
@@ -113,12 +95,12 @@ function buildOption(): ECOption {
         if (!ps.length) return ''
         const d = props.data[ps[0]!.dataIndex]
         if (!d) return ''
-        const change = d.changePct != null
-          ? `<span style="color:${d.changePct >= 0 ? STOCK_COLORS.up : STOCK_COLORS.down}">(${d.changePct >= 0 ? '+' : ''}${d.changePct?.toFixed(2)}%)</span>`
-          : ''
-        return `<div style="font-size:12px">
-          <div style="color:#aaa;margin-bottom:4px">${d.date}</div>
-          <div>收盤 <b>${d.close.toLocaleString()}</b> ${change}</div>
+        const clr = d.changePct >= 0 ? STOCK_COLORS.up : STOCK_COLORS.down
+        const sign = d.changePct >= 0 ? '+' : ''
+        return `<div style="font-size:13px;line-height:1.6">
+          <div style="color:#9ca3af;font-size:12px;margin-bottom:2px">${d.date}</div>
+          <div>收盤 <b style="font-size:15px">${d.close.toLocaleString()}</b></div>
+          <div style="color:${clr}">${sign}${d.change.toFixed(2)} (${sign}${d.changePct?.toFixed(2)}%)</div>
         </div>`
       },
     },
@@ -136,8 +118,8 @@ watch(() => props.data, () => { if (isReady.value) setOption(buildOption(), true
         v-for="p in periods"
         :key="p.value"
         :class="[
-          'rounded px-2.5 py-1 text-xs font-medium transition-colors',
-          period === p.value ? 'bg-gray-900 text-white' : 'text-gray-500 hover:bg-gray-100',
+          'rounded px-3 py-1 text-sm font-medium transition-colors',
+          period === p.value ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-100',
         ]"
         @click="emit('period-change', p.value)"
       >

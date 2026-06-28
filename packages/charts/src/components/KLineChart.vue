@@ -1,18 +1,22 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { watch, ref, computed } from 'vue'
 import {
   CandlestickSeries,
   LineSeries,
+  HistogramSeries,
   type CandlestickData,
   type LineData,
+  type HistogramData,
   type Time,
 } from 'lightweight-charts'
 import type { DailyQuote } from '@taiwan-stock/types'
 import { useTradingViewChart } from '../composables/useTradingViewChart'
 import { STOCK_COLORS } from '../theme/echarts-theme'
+import { calcKD, calcMACD, calcRSI, type OHLC } from '../utils/indicators'
 
 type Interval = 'daily' | 'weekly' | 'monthly'
 type MAKey = 5 | 10 | 20 | 60
+type Indicator = 'none' | 'kd' | 'macd' | 'rsi'
 
 interface Props {
   data: DailyQuote[]
@@ -37,7 +41,37 @@ const intervals: { value: Interval; label: string }[] = [
   { value: 'monthly', label: '月' },
 ]
 
+const indicator = ref<Indicator>('none')
+const indicators: { value: Indicator; label: string }[] = [
+  { value: 'none', label: '無' },
+  { value: 'kd', label: 'KD' },
+  { value: 'macd', label: 'MACD' },
+  { value: 'rsi', label: 'RSI' },
+]
+
 const { chartContainer, chart, isReady } = useTradingViewChart({ height: props.height })
+
+// hover legend
+const hoverDate = ref<string | null>(null)
+const legend = computed(() => {
+  const data = props.data
+  if (!data.length) return null
+  const item = hoverDate.value
+    ? data.find(d => d.date === hoverDate.value) ?? data[data.length - 1]
+    : data[data.length - 1]
+  if (!item) return null
+  const idx = data.indexOf(item)
+  const prev = idx > 0 ? data[idx - 1] : null
+  const change = prev ? item.close - prev.close : (item.changePct ?? 0)
+  const pct = prev && prev.close ? (change / prev.close) * 100 : (item.changePct ?? 0)
+  return {
+    date: item.date,
+    open: item.open, high: item.high, low: item.low, close: item.close,
+    change, pct,
+    lots: Math.round(item.volume / 1000),
+    up: change >= 0,
+  }
+})
 
 function calcMA(data: DailyQuote[], period: MAKey): LineData<Time>[] {
   return data
@@ -60,7 +94,53 @@ const MA_COLORS: Record<MAKey, string> = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let candleSeries: any = null
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+let volumeSeries: any = null
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const maSeriesMap = new Map<MAKey, any>()
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let indicatorSeries: any[] = []
+
+function rebuildIndicator(): void {
+  if (!chart.value) return
+  for (const s of indicatorSeries) chart.value.removeSeries(s)
+  indicatorSeries = []
+  if (indicator.value === 'none' || !props.data.length) { layoutPanes(); return }
+
+  const ohlc: OHLC[] = props.data.map(d => ({ date: d.date, high: d.high, low: d.low, close: d.close }))
+  const pane = 1
+  const line = (color: string) =>
+    chart.value!.addSeries(LineSeries, {
+      color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+    }, pane)
+  const toData = (pts: { time: string; value: number }[]) =>
+    pts.map(p => ({ time: p.time as Time, value: p.value }))
+
+  if (indicator.value === 'kd') {
+    const { k, d } = calcKD(ohlc)
+    const kS = line('#F59E0B'); kS.setData(toData(k))
+    const dS = line('#3B82F6'); dS.setData(toData(d))
+    indicatorSeries = [kS, dS]
+  } else if (indicator.value === 'rsi') {
+    const rS = line('#8B5CF6'); rS.setData(toData(calcRSI(ohlc)))
+    indicatorSeries = [rS]
+  } else if (indicator.value === 'macd') {
+    const { dif, dea, hist } = calcMACD(ohlc)
+    const hS = chart.value.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, pane)
+    hS.setData(hist.map(p => ({ time: p.time as Time, value: p.value, color: p.value >= 0 ? STOCK_COLORS.upMid : STOCK_COLORS.downMid })))
+    const difS = line('#F59E0B'); difS.setData(toData(dif))
+    const deaS = line('#3B82F6'); deaS.setData(toData(dea))
+    indicatorSeries = [hS, difS, deaS]
+  }
+  layoutPanes()
+}
+
+function layoutPanes(): void {
+  const panes = chart.value?.panes() ?? []
+  if (panes.length > 1) {
+    panes[0]?.setStretchFactor(3)
+    panes[1]?.setStretchFactor(1)
+  }
+}
 
 function initSeries(): void {
   if (!chart.value || !isReady.value) return
@@ -68,6 +148,7 @@ function initSeries(): void {
   for (const s of maSeriesMap.values()) chart.value.removeSeries(s)
   maSeriesMap.clear()
   if (candleSeries) { chart.value.removeSeries(candleSeries); candleSeries = null }
+  if (volumeSeries) { chart.value.removeSeries(volumeSeries); volumeSeries = null }
 
   candleSeries = chart.value.addSeries(CandlestickSeries, {
     upColor: STOCK_COLORS.up,
@@ -76,6 +157,17 @@ function initSeries(): void {
     borderDownColor: STOCK_COLORS.down,
     wickUpColor: STOCK_COLORS.up,
     wickDownColor: STOCK_COLORS.down,
+  })
+
+  // 成交量：底部 histogram，獨立 price scale，共用同一時間軸
+  volumeSeries = chart.value.addSeries(HistogramSeries, {
+    priceFormat: { type: 'volume' },
+    priceScaleId: 'volume',
+    lastValueVisible: false,
+    priceLineVisible: false,
+  })
+  chart.value.priceScale('volume').applyOptions({
+    scaleMargins: { top: 0.82, bottom: 0 },
   })
 
   if (props.showMA) {
@@ -104,17 +196,37 @@ function updateData(): void {
   }))
   candleSeries.setData(candles)
 
+  if (volumeSeries) {
+    const vols: HistogramData<Time>[] = props.data.map((d, i) => {
+      const up = i === 0 ? true : d.close >= (props.data[i - 1]?.close ?? d.close)
+      return {
+        time: d.date as Time,
+        value: Math.round(d.volume / 1000), // 股數 → 張
+        color: up ? STOCK_COLORS.upMid : STOCK_COLORS.downMid,
+      }
+    })
+    volumeSeries.setData(vols)
+  }
+
   if (props.showMA) {
     for (const [period, series] of maSeriesMap.entries()) {
       series.setData(calcMA(props.data, period))
     }
   }
 
+  rebuildIndicator()
   chart.value?.timeScale().fitContent()
 }
 
-watch(isReady, (ready) => { if (ready) { initSeries(); updateData() } })
+function bindCrosshair(): void {
+  chart.value?.subscribeCrosshairMove((param) => {
+    hoverDate.value = param.time ? String(param.time) : null
+  })
+}
+
+watch(isReady, (ready) => { if (ready) { initSeries(); updateData(); bindCrosshair() } })
 watch(() => props.data, () => updateData(), { deep: false })
+watch(indicator, () => rebuildIndicator())
 </script>
 
 <template>
@@ -142,12 +254,43 @@ watch(() => props.data, () => updateData(), { deep: false })
           MA{{ period }}
         </span>
       </div>
+
+      <div class="ml-auto flex items-center gap-1">
+        <button
+          v-for="ind in indicators"
+          :key="ind.value"
+          :class="[
+            'rounded px-2 py-1 text-xs font-medium transition-colors',
+            indicator === ind.value ? 'bg-gray-800 text-white' : 'text-gray-400 hover:bg-gray-100',
+          ]"
+          @click="indicator = ind.value"
+        >
+          {{ ind.label }}
+        </button>
+      </div>
     </div>
 
-    <div
-      ref="chartContainer"
-      :style="{ height: `${height}px` }"
-      class="w-full overflow-hidden rounded-lg"
-    />
+    <div class="relative">
+      <div
+        v-if="legend"
+        class="pointer-events-none absolute left-2 top-2 z-10 flex flex-wrap items-center gap-x-3 gap-y-0.5 rounded-md bg-white/85 px-2.5 py-1.5 font-mono text-xs shadow-sm backdrop-blur"
+      >
+        <span class="text-gray-400">{{ legend.date }}</span>
+        <span>開<b :class="legend.up ? 'text-up' : 'text-down'">{{ legend.open.toFixed(2) }}</b></span>
+        <span>高<b class="text-up">{{ legend.high.toFixed(2) }}</b></span>
+        <span>低<b class="text-down">{{ legend.low.toFixed(2) }}</b></span>
+        <span>收<b :class="legend.up ? 'text-up' : 'text-down'">{{ legend.close.toFixed(2) }}</b></span>
+        <span :class="legend.up ? 'text-up' : 'text-down'">
+          {{ legend.change >= 0 ? '+' : '' }}{{ legend.change.toFixed(2) }}
+          ({{ legend.pct >= 0 ? '+' : '' }}{{ legend.pct.toFixed(2) }}%)
+        </span>
+        <span class="text-gray-500">量 {{ legend.lots.toLocaleString() }}張</span>
+      </div>
+      <div
+        ref="chartContainer"
+        :style="{ height: `${height}px` }"
+        class="w-full overflow-hidden rounded-lg"
+      />
+    </div>
   </div>
 </template>

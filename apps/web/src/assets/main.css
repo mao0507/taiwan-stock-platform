@@ -2,6 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ============================================================
+   設計系統 Token（單一來源，見 DESIGN.md）
+   ============================================================ */
+:root {
+  --up: #e63950;
+  --dn: #10b77a;
+  --gold: #d97706;
+  --bg: #f4f6f9;
+  --sf: #ffffff;
+  --bd: #e2e8f0;
+  --txt: #0f172a;
+  --muted: #94a3b8;
+  --up-soft: rgba(230, 57, 80, 0.1);
+  --dn-soft: rgba(16, 183, 122, 0.1);
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
 @layer base {
   html {
     font-family: 'Noto Sans TC', sans-serif;
@@ -95,12 +112,109 @@
 }
 
 @layer utilities {
-  .text-up { color: #E84747; }
-  .text-down { color: #1FA99E; }
-  .bg-up { background-color: #E84747; }
-  .bg-down { background-color: #1FA99E; }
-  .bg-up-soft { background-color: rgba(232, 71, 71, 0.12); }
-  .bg-down-soft { background-color: rgba(31, 169, 158, 0.12); }
-  .border-up { border-color: #E84747; }
-  .border-down { border-color: #1FA99E; }
+  .text-up { color: var(--up); }
+  .text-down { color: var(--dn); }
+  .bg-up { background-color: var(--up); }
+  .bg-down { background-color: var(--dn); }
+  .bg-up-soft { background-color: var(--up-soft); }
+  .bg-down-soft { background-color: var(--dn-soft); }
+  .border-up { border-color: var(--up); }
+  .border-down { border-color: var(--dn); }
+
+  .num { font-family: var(--font-mono); }
+  .is-up { color: var(--up); }
+  .is-dn { color: var(--dn); }
+  .is-flat { color: var(--muted); }
+}
+
+/* ============================================================
+   共用設計元件（見 DESIGN.md §5）
+   ============================================================ */
+@layer components {
+  /* 看板 */
+  .panel {
+    background: var(--sf);
+    border: 1px solid var(--bd);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .panel-hd {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--bd);
+  }
+  .panel-title { font-size: 0.95rem; font-weight: 700; color: var(--txt); }
+  .panel-tag {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+
+  /* editorial header */
+  .page-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    border-bottom: 2px solid var(--txt);
+    padding-bottom: 0.75rem;
+  }
+  .page-head-title { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.01em; line-height: 1; }
+  .page-head-sub {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.35em;
+    color: var(--muted);
+    margin-top: 0.4rem;
+  }
+  .page-head-meta { font-size: 0.8rem; color: var(--muted); }
+
+  /* 分段 / 膠囊 / 多空切換 */
+  .seg {
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 0.35rem 0.7rem;
+    color: var(--muted);
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .seg:hover { color: var(--txt); }
+  .seg-on { color: var(--txt); border-bottom-color: var(--up); }
+
+  .pill {
+    font-size: 0.78rem;
+    font-weight: 500;
+    padding: 0.3rem 0.7rem;
+    border-radius: 999px;
+    color: var(--muted);
+    border: 1px solid var(--bd);
+    transition: all 0.15s;
+  }
+  .pill:hover { background: var(--bg); }
+  .pill-on { background: var(--txt); color: #fff; border-color: var(--txt); }
+
+  .bs-toggle { display: flex; border: 1px solid var(--bd); border-radius: 8px; overflow: hidden; }
+  .bs {
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.35rem 0.9rem;
+    color: var(--muted);
+    background: var(--sf);
+    transition: all 0.15s;
+  }
+  .bs-buy { background: var(--up); color: #fff; }
+  .bs-sell { background: var(--dn); color: #fff; }
+
+  /* 指標格 */
+  .stat-cell { display: flex; flex-direction: column; gap: 0.1rem; }
+  .stat-k { font-size: 0.7rem; color: var(--muted); }
+  .stat-v { font-family: var(--font-mono); font-size: 0.9rem; font-weight: 500; color: #334155; }
+
+  /* 流向長條 */
+  .flow-bar { height: 0.7rem; border-radius: 3px; min-width: 2px; transition: width 0.4s ease; }
+  .flow-up { background: linear-gradient(90deg, var(--up-soft), var(--up)); }
+  .flow-dn { background: linear-gradient(90deg, var(--dn-soft), var(--dn)); }
 }

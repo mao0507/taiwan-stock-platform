@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from loguru import logger
 from crawlers.base.base_crawler import BaseCrawler
@@ -75,9 +76,11 @@ class TWSEDailyQuoteCrawler(BaseCrawler):
         ):
             return None
 
-        sign = str(row[9]).strip()
+        # row[9] 為漲跌符號欄，TWSE 以 HTML 顏色表示（下跌 green、上漲 red）
+        sign = str(row[9])
+        is_down = "green" in sign.lower() or "-" in re.sub(r"<[^>]+>", "", sign)
         change_val = DataCleaner.parse_change(row[10])
-        if change_val is not None and sign == "-":
+        if change_val is not None and is_down:
             change_val = -abs(change_val)
 
         prev_close = close - (change_val or 0)

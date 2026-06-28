@@ -33,4 +33,16 @@ export class MarketOverviewResponseDto {
 
   @ApiProperty({ example: 3, description: '跌停家數' })
   limitDownCount: number;
+
+  @ApiProperty({ example: 46339.68, nullable: true, description: '開盤指數' })
+  taiexOpen: number | null;
+
+  @ApiProperty({ example: 46785.45, nullable: true, description: '最高指數' })
+  taiexHigh: number | null;
+
+  @ApiProperty({ example: 46048.70, nullable: true, description: '最低指數' })
+  taiexLow: number | null;
+
+  @ApiProperty({ example: 46043.60, nullable: true, description: '昨收指數' })
+  taiexPrevClose: number | null;
 }

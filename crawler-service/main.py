@@ -6,6 +6,7 @@ from monitor.logger import setup_logger
 from scheduler.jobs import start_scheduler
 from scheduler.trigger import listen_for_triggers
 from pipeline.redis_publisher import publisher
+from server import start_server
 
 
 async def main() -> None:
@@ -17,6 +18,7 @@ async def main() -> None:
 
     scheduler = await start_scheduler()
     trigger_task = asyncio.create_task(listen_for_triggers())
+    http_runner = await start_server()
 
     loop = asyncio.get_event_loop()
     stop_event = asyncio.Event()
@@ -33,6 +35,7 @@ async def main() -> None:
     logger.info("Crawler Service running. Press Ctrl+C to stop.")
     await stop_event.wait()
 
+    await http_runner.cleanup()
     await publisher.disconnect()
     logger.info("Crawler Service stopped.")
 

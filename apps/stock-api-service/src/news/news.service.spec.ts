@@ -15,21 +15,21 @@ describe('NewsService', () => {
   describe('getLatest', () => {
     it('附帶相關股票清單', async () => {
       newsRepo.createQueryBuilder.mockReturnValue(
-        mockQueryBuilder('getMany', [{ id: 'n1', title: 't', summary: 's', source: 'cnyes', url: 'u', publishedAt: 'd', category: 'c', isMopsPermanent: false }]),
+        mockQueryBuilder('getManyAndCount', [[{ id: 'n1', title: 't', summary: 's', source: 'cnyes', url: 'u', publishedAt: 'd', category: 'c', isMopsPermanent: false }], 1]),
       );
       relationRepo.createQueryBuilder.mockReturnValue(
         mockQueryBuilder('getMany', [{ newsId: 'n1', stockId: '2330' }]),
       );
 
       const result = await service.getLatest({});
-      expect(result[0].relatedStocks).toEqual(['2330']);
+      expect(result.items[0].relatedStocks).toEqual(['2330']);
     });
 
     it('無新聞時不查 relation', async () => {
-      newsRepo.createQueryBuilder.mockReturnValue(mockQueryBuilder('getMany', []));
+      newsRepo.createQueryBuilder.mockReturnValue(mockQueryBuilder('getManyAndCount', [[], 0]));
 
       const result = await service.getLatest({});
-      expect(result).toEqual([]);
+      expect(result.items).toEqual([]);
       expect(relationRepo.createQueryBuilder).not.toHaveBeenCalled();
     });
   });

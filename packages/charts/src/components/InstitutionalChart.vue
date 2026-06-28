@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch, computed } from 'vue'
+import { watch, ref, computed } from 'vue'
 import type { Institutional } from '@taiwan-stock/types'
 import { useECharts } from '../composables/useECharts'
 import { STOCK_COLORS, BASE_ECHARTS_OPTION, INSTITUTIONAL_COLORS } from '../theme/echarts-theme'
@@ -29,8 +29,9 @@ const typeLabels: Record<InstType, string> = {
   total: '三大合計',
 }
 
-const { chartContainer, setOption, isReady } = useECharts()
+const { chartContainer, chartInstance, setOption, isReady } = useECharts()
 
+// 法人 net 為股數，台股以「張」(1000 股) 顯示
 const netValues = computed(() => {
   return props.data.map(d => {
     const val = {
@@ -39,24 +40,35 @@ const netValues = computed(() => {
       dealer: d.dealerNet,
       total: d.totalNet,
     }[props.type]
-    return val ?? 0
+    return Math.round((val ?? 0) / 1000)
   })
 })
 
+// 累計（單位：萬張）
 const cumulativeValues = computed(() => {
   let sum = 0
   return netValues.value.map(v => {
     sum += v
-    return parseFloat((sum / 1e8).toFixed(2))
+    return parseFloat((sum / 1e4).toFixed(2))
   })
 })
 
+// hover 資訊列
+const hoverIndex = ref<number | null>(null)
+const legend = computed(() => {
+  if (!props.data.length) return null
+  const i = hoverIndex.value ?? props.data.length - 1
+  const d = props.data[i] ?? props.data[props.data.length - 1]
+  if (!d) return null
+  return { date: d.date, lots: netValues.value[i] ?? 0, cum: cumulativeValues.value[i] ?? 0 }
+})
+
+// v 單位為張
 function fmt(v: number): string {
   const abs = Math.abs(v)
   const sign = v >= 0 ? '+' : '-'
-  if (abs >= 1e8) return `${sign}${(abs / 1e8).toFixed(1)}億`
-  if (abs >= 1e4) return `${sign}${(abs / 1e4).toFixed(0)}萬`
-  return `${v >= 0 ? '+' : ''}${v.toLocaleString()}`
+  if (abs >= 1e4) return `${sign}${(abs / 1e4).toFixed(1)}萬張`
+  return `${v >= 0 ? '+' : ''}${v.toLocaleString()}張`
 }
 
 function buildOption(): ECOption {
@@ -68,13 +80,7 @@ function buildOption(): ECOption {
 
   return {
     ...BASE_ECHARTS_OPTION,
-    legend: {
-      show: props.showCumulative,
-      top: 0,
-      right: 0,
-      textStyle: { color: STOCK_COLORS.text, fontSize: 11 },
-    },
-    grid: { top: props.showCumulative ? 32 : 8, right: 16, bottom: 36, left: 72 },
+    grid: { top: 12, right: 44, bottom: 36, left: 64 },
     xAxis: {
       ...(BASE_ECHARTS_OPTION.xAxis as object),
       data: dates,
@@ -87,13 +93,12 @@ function buildOption(): ECOption {
     yAxis: [
       {
         ...(BASE_ECHARTS_OPTION.yAxis as object),
-        name: '元',
+        name: '張',
         nameTextStyle: { color: STOCK_COLORS.textLight, fontSize: 10 },
         axisLabel: {
           color: STOCK_COLORS.textLight,
           fontSize: 10,
           formatter: (v: number) => {
-            if (Math.abs(v) >= 1e8) return `${(v / 1e8).toFixed(0)}億`
             if (Math.abs(v) >= 1e4) return `${(v / 1e4).toFixed(0)}萬`
             return String(v)
           },
@@ -101,14 +106,14 @@ function buildOption(): ECOption {
       },
       {
         type: 'value',
-        name: '累計(億)',
+        name: '累計(萬張)',
         nameTextStyle: { color: STOCK_COLORS.blue, fontSize: 10 },
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: {
           color: STOCK_COLORS.blue,
           fontSize: 10,
-          formatter: (v: number) => `${v.toFixed(0)}億`,
+          formatter: (v: number) => `${v.toFixed(0)}`,
         },
         splitLine: { show: false },
       },
@@ -150,14 +155,31 @@ function buildOption(): ECOption {
         if (!d) return ''
         return `<div style="font-size:12px">
           <div style="color:#aaa;margin-bottom:4px">${d.date}</div>
-          ${ps.map(p => `<div>${p.seriesName}：<b>${fmt(p.value)}</b></div>`).join('')}
+          ${ps.map(p => {
+            const txt = p.seriesName === '累計買超'
+              ? `${p.value >= 0 ? '+' : ''}${p.value.toFixed(1)}萬張`
+              : fmt(p.value)
+            return `<div>${p.seriesName}：<b>${txt}</b></div>`
+          }).join('')}
         </div>`
       },
     },
   }
 }
 
-watch(isReady, ready => { if (ready) setOption(buildOption(), true) })
+function bindHover(): void {
+  const zr = chartInstance.value?.getZr()
+  zr?.on('mousemove', (e: { offsetX: number; offsetY: number }) => {
+    const inst = chartInstance.value
+    if (!inst) return
+    const p = inst.convertFromPixel({ seriesIndex: 0 }, [e.offsetX, e.offsetY]) as number[]
+    const idx = Math.round(p?.[0] ?? -1)
+    hoverIndex.value = idx >= 0 && idx < props.data.length ? idx : null
+  })
+  zr?.on('mouseout', () => { hoverIndex.value = null })
+}
+
+watch(isReady, ready => { if (ready) { setOption(buildOption(), true); bindHover() } })
 watch([() => props.data, () => props.type], () => {
   if (isReady.value) setOption(buildOption(), true)
 })
@@ -177,6 +199,17 @@ watch([() => props.data, () => props.type], () => {
       >
         {{ label }}
       </button>
+    </div>
+
+    <div
+      v-if="legend"
+      class="flex flex-wrap items-center gap-x-3 px-1 font-mono text-xs"
+    >
+      <span class="text-gray-400">{{ legend.date }}</span>
+      <span>{{ typeLabels[type] }} <b :class="legend.lots >= 0 ? 'text-up' : 'text-down'">{{ fmt(legend.lots) }}</b></span>
+      <span v-if="showCumulative" class="text-gray-500">
+        累計 <b :class="legend.cum >= 0 ? 'text-up' : 'text-down'">{{ legend.cum >= 0 ? '+' : '' }}{{ legend.cum.toFixed(1) }}萬張</b>
+      </span>
     </div>
 
     <div ref="chartContainer" :style="{ height: `${height}px` }" class="w-full" />

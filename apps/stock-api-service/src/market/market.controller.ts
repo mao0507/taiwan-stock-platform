@@ -5,6 +5,7 @@ import { HttpCacheInterceptor } from '@/common/redis/cache.interceptor';
 import { MarketOverviewResponseDto } from './dto/market-overview-response.dto';
 import { HeatmapResponseDto } from './dto/heatmap-response.dto';
 import { MarketHistoryQueryDto, MarketHistoryItemDto } from './dto/market-history.dto';
+import { SectorStocksQueryDto, SectorStocksResponseDto } from './dto/sector-stocks.dto';
 
 @ApiTags('大盤')
 @Controller('api/market')
@@ -26,6 +27,13 @@ export class MarketController {
   @ApiResponse({ status: 200, type: HeatmapResponseDto })
   async getHeatmap() {
     return this.marketService.getHeatmap();
+  }
+
+  @Get('sector-stocks')
+  @ApiOperation({ summary: '類股成份股', description: '指定類股的成份股清單與當日漲跌幅，供熱力圖下鑽。' })
+  @ApiResponse({ status: 200, type: SectorStocksResponseDto })
+  async getSectorStocks(@Query() query: SectorStocksQueryDto) {
+    return this.marketService.getSectorStocks(query.sector);
   }
 
   @Get('history')

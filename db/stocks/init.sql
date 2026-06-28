@@ -205,6 +205,79 @@ CREATE TABLE IF NOT EXISTS news_stock_relations (
 CREATE INDEX IF NOT EXISTS idx_news_stock_stock_id
   ON news_stock_relations (stock_id);
 
+-- ── broker_trading 表（券商分點進出）──
+CREATE TABLE IF NOT EXISTS broker_trading (
+  date        DATE         NOT NULL,
+  stock_id    VARCHAR(10)  NOT NULL,
+  broker_name VARCHAR(60)  NOT NULL,
+  buy         BIGINT       NOT NULL DEFAULT 0,  -- 買進股數
+  sell        BIGINT       NOT NULL DEFAULT 0,  -- 賣出股數
+  net         BIGINT       NOT NULL DEFAULT 0,  -- 買賣超股數（buy - sell）
+  PRIMARY KEY (date, stock_id, broker_name)
+);
+
+SELECT create_hypertable('broker_trading', 'date', if_not_exists => TRUE);
+
+CREATE INDEX IF NOT EXISTS idx_broker_stock_date
+  ON broker_trading (stock_id, date DESC);
+
+-- ── broker_trading_detail 表（券商分點價位別明細）──
+CREATE TABLE IF NOT EXISTS broker_trading_detail (
+  date        DATE          NOT NULL,
+  stock_id    VARCHAR(10)   NOT NULL,
+  broker_name VARCHAR(60)   NOT NULL,
+  price       NUMERIC(12,2) NOT NULL,
+  buy         BIGINT        NOT NULL DEFAULT 0,
+  sell        BIGINT        NOT NULL DEFAULT 0,
+  PRIMARY KEY (date, stock_id, broker_name, price)
+);
+
+SELECT create_hypertable('broker_trading_detail', 'date', if_not_exists => TRUE);
+
+CREATE INDEX IF NOT EXISTS idx_broker_detail_stock_date
+  ON broker_trading_detail (stock_id, date DESC);
+
+-- ── 基本面：月營收 / 財報 / 股利 / 估值 / 大戶 / 除權息 ──
+CREATE TABLE IF NOT EXISTS monthly_revenue (
+  stock_id VARCHAR(10) NOT NULL, year_month VARCHAR(6) NOT NULL,
+  revenue BIGINT, mom_pct NUMERIC(10,2), yoy_pct NUMERIC(10,2),
+  cum_revenue BIGINT, cum_yoy_pct NUMERIC(10,2),
+  PRIMARY KEY (stock_id, year_month));
+CREATE INDEX IF NOT EXISTS idx_revenue_stock ON monthly_revenue(stock_id, year_month DESC);
+
+CREATE TABLE IF NOT EXISTS financial_statements (
+  stock_id VARCHAR(10) NOT NULL, year INT NOT NULL, quarter INT NOT NULL,
+  revenue BIGINT, gross_profit BIGINT, op_income BIGINT, pretax_income BIGINT,
+  net_income BIGINT, eps NUMERIC(8,2),
+  PRIMARY KEY (stock_id, year, quarter));
+CREATE INDEX IF NOT EXISTS idx_fin_stock ON financial_statements(stock_id, year DESC, quarter DESC);
+
+CREATE TABLE IF NOT EXISTS dividends (
+  stock_id VARCHAR(10) NOT NULL, dividend_year VARCHAR(10) NOT NULL, period VARCHAR(10) NOT NULL,
+  cash_dividend NUMERIC(10,4), stock_dividend NUMERIC(10,4),
+  PRIMARY KEY (stock_id, dividend_year, period));
+CREATE INDEX IF NOT EXISTS idx_div_stock ON dividends(stock_id, dividend_year DESC);
+
+CREATE TABLE IF NOT EXISTS valuations (
+  date DATE NOT NULL, stock_id VARCHAR(10) NOT NULL,
+  pe NUMERIC(10,2), pb NUMERIC(10,2), dividend_yield NUMERIC(8,2),
+  PRIMARY KEY (date, stock_id));
+SELECT create_hypertable('valuations','date',if_not_exists=>TRUE);
+CREATE INDEX IF NOT EXISTS idx_val_stock ON valuations(stock_id, date DESC);
+
+CREATE TABLE IF NOT EXISTS shareholder_dispersion (
+  date DATE NOT NULL, stock_id VARCHAR(10) NOT NULL,
+  big_holder_pct NUMERIC(8,2), big_holder_count INT, total_holders INT,
+  PRIMARY KEY (date, stock_id));
+SELECT create_hypertable('shareholder_dispersion','date',if_not_exists=>TRUE);
+CREATE INDEX IF NOT EXISTS idx_disp_stock ON shareholder_dispersion(stock_id, date DESC);
+
+CREATE TABLE IF NOT EXISTS ex_dividend_calendar (
+  ex_date DATE NOT NULL, stock_id VARCHAR(10) NOT NULL,
+  stock_name VARCHAR(50), cash_dividend NUMERIC(10,4), stock_dividend_ratio NUMERIC(12,8),
+  PRIMARY KEY (ex_date, stock_id));
+CREATE INDEX IF NOT EXISTS idx_exdiv_date ON ex_dividend_calendar(ex_date DESC);
+
 -- ── crawler_logs 表（爬蟲執行紀錄）──
 CREATE TABLE IF NOT EXISTS crawler_logs (
   id             SERIAL          PRIMARY KEY,

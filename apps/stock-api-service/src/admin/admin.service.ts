@@ -10,7 +10,7 @@ import { MarginTradingEntity } from '@/common/database/entities/margin-trading.e
 import { SectorPerformanceEntity } from '@/common/database/entities/sector-performance.entity';
 import { NewsEntity } from '@/common/database/entities/news.entity';
 import { RedisService } from '@/common/redis/redis.service';
-import { CrawlerLogQueryDto, DataHealthDto, PaginatedCrawlerLogDto, SummaryDto, TableHealthDto } from './dto/crawler-log.dto';
+import { CountAnomalyDto, CrawlerLogQueryDto, DataHealthDto, MissingByTableDto, PaginatedCrawlerLogDto, SummaryDto, TableHealthDto } from './dto/crawler-log.dto';
 
 // crawler retries up to 3x with backoff (60s + 120s) before giving up,
 // so the manual-trigger wait must outlast that worst case.
@@ -141,9 +141,13 @@ export class AdminService {
       this.buildTableHealth('news', '新聞資料', newsMax, todayStr, NEWS_STALE_BUFFER_DAYS),
     ];
 
-    const missingTradingDays = await this.findMissingTradingDays();
+    const tradingDays = await this.getTradingDays();
+    const [missingByTable, countAnomalies] = await Promise.all([
+      this.findMissingByTable(tradingDays),
+      this.findCountAnomalies(tradingDays),
+    ]);
 
-    return { tables, missingTradingDays };
+    return { tables, missingByTable, countAnomalies };
   }
 
   private buildTableHealth(
@@ -166,27 +170,89 @@ export class AdminService {
     return result?.max ? this.toDateStr(result.max) : null;
   }
 
-  private async findMissingTradingDays(): Promise<string[]> {
+  private async getTradingDays(): Promise<string[]> {
     const rows = await this.marketIndexRepo
       .createQueryBuilder('t')
       .select('t.date', 'date')
       .orderBy('t.date', 'DESC')
       .limit(TRADING_DAYS_WINDOW)
       .getRawMany<{ date: Date | string }>();
+    return rows.map((r) => this.toDateStr(r.date));
+  }
 
-    const days = rows.map((r) => this.toDateStr(r.date));
-    if (days.length === 0) return [];
+  private async findMissingByTable(tradingDays: string[]): Promise<MissingByTableDto> {
+    if (tradingDays.length === 0) {
+      return { daily_quotes: [], institutional_trading: [], margin_trading: [], sector_performance: [] };
+    }
+    const from = tradingDays[tradingDays.length - 1]!;
+    const to = tradingDays[0]!;
 
-    const from = days[days.length - 1]!;
-    const to = days[0]!;
-    const presentRows = await this.dailyQuoteRepo
-      .createQueryBuilder('t')
-      .select('DISTINCT t.date', 'date')
-      .where('t.date >= :from AND t.date <= :to', { from, to })
-      .getRawMany<{ date: Date | string }>();
+    const missingDates = async (repo: Repository<object>): Promise<string[]> => {
+      const rows = await repo
+        .createQueryBuilder('t')
+        .select('DISTINCT t.date', 'date')
+        .where('t.date >= :from AND t.date <= :to', { from, to })
+        .getRawMany<{ date: Date | string }>();
+      const present = new Set(rows.map((r) => this.toDateStr(r.date)));
+      return tradingDays.filter((d) => !present.has(d)).sort();
+    };
 
-    const present = new Set(presentRows.map((r) => this.toDateStr(r.date)));
-    return days.filter((d) => !present.has(d)).sort();
+    const [daily_quotes, institutional_trading, margin_trading, sector_performance] = await Promise.all([
+      missingDates(this.dailyQuoteRepo as Repository<object>),
+      missingDates(this.institutionalRepo as Repository<object>),
+      missingDates(this.marginRepo as Repository<object>),
+      missingDates(this.sectorRepo as Repository<object>),
+    ]);
+
+    return { daily_quotes, institutional_trading, margin_trading, sector_performance };
+  }
+
+  private async findCountAnomalies(tradingDays: string[]): Promise<CountAnomalyDto[]> {
+    if (tradingDays.length < 3) return [];
+    const from = tradingDays[tradingDays.length - 1]!;
+    const to = tradingDays[0]!;
+
+    const checkTable = async (
+      repo: Repository<object>,
+      tableName: string,
+      label: string,
+    ): Promise<CountAnomalyDto[]> => {
+      const rows = await repo
+        .createQueryBuilder('t')
+        .select('t.date', 'date')
+        .addSelect('COUNT(*)', 'cnt')
+        .where('t.date >= :from AND t.date <= :to', { from, to })
+        .groupBy('t.date')
+        .getRawMany<{ date: Date | string; cnt: string }>();
+
+      if (rows.length < 3) return [];
+
+      const counts = rows.map((r) => Number(r.cnt)).sort((a, b) => a - b);
+      const mid = Math.floor(counts.length / 2);
+      const median = counts.length % 2 === 0
+        ? (counts[mid - 1]! + counts[mid]!) / 2
+        : counts[mid]!;
+
+      const threshold = median * 0.6;
+      return rows
+        .filter((r) => Number(r.cnt) < threshold)
+        .map((r) => ({
+          tableName,
+          label,
+          date: this.toDateStr(r.date),
+          count: Number(r.cnt),
+          expectedCount: Math.round(median),
+        }));
+    };
+
+    const results = await Promise.all([
+      checkTable(this.dailyQuoteRepo as Repository<object>, 'daily_quotes', '每日行情'),
+      checkTable(this.institutionalRepo as Repository<object>, 'institutional_trading', '三大法人'),
+      checkTable(this.marginRepo as Repository<object>, 'margin_trading', '融資融券'),
+      checkTable(this.sectorRepo as Repository<object>, 'sector_performance', '類股指數'),
+    ]);
+
+    return results.flat().sort((a, b) => a.date.localeCompare(b.date));
   }
 
   private lastTradingDay(from: Date): Date {

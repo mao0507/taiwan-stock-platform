@@ -29,9 +29,39 @@ class MarketIndexCrawler(BaseCrawler):
         )
         record.update(self._parse_counts(ms.get("tables", [])))
 
+        ohlc = await self._fetch_ohlc(today)
+        record.update(ohlc)
+
         count = await DataWriter.write_market_index([record])
         await publisher.publish_done(self.crawler_name, self.target_date, count)
         return count
+
+    async def _fetch_ohlc(self, today: str) -> dict:
+        # row[0]=09:00:00 is reference price (= prev_close); row[1]=09:00:05 is actual open
+        data = await self._fetch_json(
+            "https://www.twse.com.tw/exchangeReport/MI_5MINS_INDEX",
+            params={"date": today, "response": "json"},
+        )
+        rows = data.get("data", [])
+        if len(rows) < 2:
+            return {"taiex_open": None, "taiex_high": None, "taiex_low": None, "taiex_prev_close": None}
+
+        def pv(s: str) -> float | None:
+            try:
+                return float(s.replace(",", ""))
+            except (ValueError, AttributeError):
+                return None
+
+        prev_close = pv(rows[0][1])
+        open_val = pv(rows[1][1])
+        trading_vals = [v for r in rows[1:] if (v := pv(r[1])) is not None]
+
+        return {
+            "taiex_prev_close": prev_close,
+            "taiex_open": open_val,
+            "taiex_high": max(trading_vals) if trading_vals else None,
+            "taiex_low": min(trading_vals) if trading_vals else None,
+        }
 
     def _parse_fmtqik_row(self, rows: list) -> dict | None:
         roc_date = f"{self.target_date.year - 1911}/{self.target_date.month:02d}/{self.target_date.day:02d}"

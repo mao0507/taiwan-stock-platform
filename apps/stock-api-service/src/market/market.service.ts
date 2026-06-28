@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MarketIndexEntity } from '@/common/database/entities/market-index.entity';
 import { SectorPerformanceEntity } from '@/common/database/entities/sector-performance.entity';
+import { StockEntity } from '@/common/database/entities/stock.entity';
+import { DailyQuoteEntity } from '@/common/database/entities/daily-quote.entity';
 import { MarketHistoryQueryDto } from './dto/market-history.dto';
 
 @Injectable()
@@ -13,7 +15,52 @@ export class MarketService {
 
     @InjectRepository(SectorPerformanceEntity)
     private sectorRepo: Repository<SectorPerformanceEntity>,
+
+    @InjectRepository(StockEntity)
+    private stockRepo: Repository<StockEntity>,
+
+    @InjectRepository(DailyQuoteEntity)
+    private quoteRepo: Repository<DailyQuoteEntity>,
   ) {}
+
+  async getSectorStocks(sector: string) {
+    const latest = await this.quoteRepo
+      .createQueryBuilder('q')
+      .select('MAX(q.date)', 'date')
+      .getRawOne<{ date: string }>();
+    const date = latest?.date ?? null;
+    if (!date) return { sector, date: null, stocks: [] };
+
+    const rows = await this.stockRepo
+      .createQueryBuilder('s')
+      .leftJoin(DailyQuoteEntity, 'q', 'q.stockId = s.id AND q.date = :date', { date })
+      .select([
+        's.id AS "stockId"',
+        's.name AS "stockName"',
+        'q.close AS "close"',
+        'q.changePct AS "changePct"',
+        'q.value AS "value"',
+      ])
+      .where('s.sector = :sector', { sector })
+      .andWhere('s.isActive = true')
+      .orderBy('q.change_pct', 'DESC', 'NULLS LAST')
+      .getRawMany<{
+        stockId: string; stockName: string;
+        close: string | null; changePct: string | null; value: string | null;
+      }>();
+
+    return {
+      sector,
+      date,
+      stocks: rows.map((r) => ({
+        stockId: r.stockId,
+        stockName: r.stockName,
+        close: r.close != null ? Number(r.close) : null,
+        changePct: r.changePct != null ? Number(r.changePct) : null,
+        value: r.value != null ? Number(r.value) : null,
+      })),
+    };
+  }
 
   async getOverview() {
     const [latest] = await this.marketIndexRepo.find({
@@ -22,6 +69,17 @@ export class MarketService {
     });
     if (!latest) return null;
 
+    // market_index 的漲跌家數含權證/ETF（全證券）。個股平台改用 daily_quotes 的個股家數。
+    const counts = await this.quoteRepo
+      .createQueryBuilder('q')
+      .select([
+        'COUNT(*) FILTER (WHERE q.change > 0) AS "up"',
+        'COUNT(*) FILTER (WHERE q.change < 0) AS "down"',
+        'COUNT(*) FILTER (WHERE q.change = 0) AS "flat"',
+      ])
+      .where('q.date = :date', { date: latest.date })
+      .getRawOne<{ up: string; down: string; flat: string }>();
+
     return {
       date: latest.date,
       taiexClose: Number(latest.taiexClose),
@@ -29,26 +87,32 @@ export class MarketService {
       taiexChangePct: Number(latest.taiexChangePct),
       totalValue: Number(latest.totalValue),
       totalVolume: Number(latest.totalVolume),
-      upCount: latest.upCount,
-      downCount: latest.downCount,
-      flatCount: latest.flatCount,
+      upCount: counts ? Number(counts.up) : latest.upCount,
+      downCount: counts ? Number(counts.down) : latest.downCount,
+      flatCount: counts ? Number(counts.flat) : latest.flatCount,
       limitUpCount: latest.limitUpCount,
       limitDownCount: latest.limitDownCount,
+      taiexOpen: latest.taiexOpen !== null ? Number(latest.taiexOpen) : null,
+      taiexHigh: latest.taiexHigh !== null ? Number(latest.taiexHigh) : null,
+      taiexLow: latest.taiexLow !== null ? Number(latest.taiexLow) : null,
+      taiexPrevClose: latest.taiexPrevClose !== null ? Number(latest.taiexPrevClose) : null,
     };
   }
 
   async getHeatmap() {
-    const latestDate = await this.marketIndexRepo
-      .createQueryBuilder('m')
-      .select('MAX(m.date)', 'date')
+    const latestDate = await this.sectorRepo
+      .createQueryBuilder('s')
+      .select('MAX(s.date)', 'date')
       .getRawOne<{ date: string }>();
 
     if (!latestDate?.date) return { date: null, sectors: [] };
 
-    const sectors = await this.sectorRepo.find({
-      where: { date: new Date(latestDate.date) },
-      order: { value: 'DESC' },
-    });
+    const sectors = await this.sectorRepo
+      .createQueryBuilder('s')
+      .where('s.date = :date', { date: latestDate.date })
+      .andWhere("s.sectorName LIKE '%類指數'")
+      .orderBy('s.changePct', 'DESC')
+      .getMany();
 
     return {
       date: latestDate.date,

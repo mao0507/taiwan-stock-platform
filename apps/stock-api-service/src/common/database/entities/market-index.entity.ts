@@ -34,4 +34,16 @@ export class MarketIndexEntity {
 
   @Column({ type: 'int', name: 'limit_down_count' })
   limitDownCount: number;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'taiex_open', nullable: true })
+  taiexOpen: number | null;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'taiex_high', nullable: true })
+  taiexHigh: number | null;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'taiex_low', nullable: true })
+  taiexLow: number | null;
+
+  @Column({ type: 'numeric', precision: 12, scale: 2, name: 'taiex_prev_close', nullable: true })
+  taiexPrevClose: number | null;
 }

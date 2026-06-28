@@ -27,6 +27,10 @@ dependencies = [
   # HTML 解析
   "beautifulsoup4>=4.12",
   "lxml>=5.0",
+  # 驗證碼 OCR（BSR 分點爬蟲用）
+  "ddddocr>=1.5",
+  # 內部 HTTP 服務（分點即時爬取）
+  "aiohttp>=3.9",
   # 進度條（回填腳本用）
   "tqdm>=4.66",
 ]

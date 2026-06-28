@@ -18,7 +18,8 @@ function buildOption(): ECOption {
   if (!props.data.length) return {}
 
   const dates = props.data.map(d => d.date)
-  const volumes = props.data.map(d => d.volume)
+  // volume 為股數，台股以「張」(1000 股) 為單位顯示
+  const volumes = props.data.map(d => Math.round(d.volume / 1000))
   const isUpList = props.data.map((d, i) => {
     if (i === 0) return true
     return d.close >= (props.data[i - 1]?.close ?? d.close)
@@ -37,9 +38,8 @@ function buildOption(): ECOption {
         color: STOCK_COLORS.textLight,
         fontSize: 10,
         formatter: (v: number) => {
-          if (v >= 1e8) return `${(v / 1e8).toFixed(0)}億`
-          if (v >= 1e4) return `${(v / 1e4).toFixed(0)}萬`
-          return String(v)
+          if (v >= 1e4) return `${(v / 1e4).toFixed(0)}萬張`
+          return `${v}張`
         },
       },
     },
@@ -65,9 +65,10 @@ function buildOption(): ECOption {
         if (!p) return ''
         const d = props.data[p.dataIndex]
         if (!d) return ''
-        const vol = d.volume >= 1e4
-          ? `${(d.volume / 1e4).toFixed(1)} 萬張`
-          : `${d.volume} 張`
+        const lots = Math.round(d.volume / 1000)
+        const vol = lots >= 1e4
+          ? `${(lots / 1e4).toFixed(1)} 萬張`
+          : `${lots.toLocaleString()} 張`
         return `<div style="font-size:12px"><div style="color:#aaa">${d.date}</div><div>成交量 <b>${vol}</b></div></div>`
       },
     },

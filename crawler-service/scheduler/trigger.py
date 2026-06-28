@@ -13,6 +13,7 @@ from crawlers.quote.institutional_tpex import InstitutionalTPEXCrawler
 from crawlers.quote.margin_twse import MarginTradingCrawler
 from crawlers.quote.margin_tpex import MarginTradingTPEXCrawler
 from crawlers.quote.sector import SectorCrawler
+from crawlers.quote.broker import BrokerCrawler
 from crawlers.news.mops import MOPSNewsCrawler
 from crawlers.news.cnyes import CnyesNewsCrawler
 from crawlers.news.yahoo import YahooFinanceNewsCrawler
@@ -24,7 +25,7 @@ TRIGGERABLE_CRAWLERS: dict[str, type] = {
     for c in [
         MarketIndexCrawler, TWSEDailyQuoteCrawler, TPEXDailyQuoteCrawler,
         InstitutionalCrawler, InstitutionalTPEXCrawler, MarginTradingCrawler,
-        MarginTradingTPEXCrawler, SectorCrawler, MOPSNewsCrawler,
+        MarginTradingTPEXCrawler, SectorCrawler, BrokerCrawler, MOPSNewsCrawler,
         CnyesNewsCrawler, YahooFinanceNewsCrawler, MoneyDJNewsCrawler,
         TWSeAnnouncementCrawler,
     ]
