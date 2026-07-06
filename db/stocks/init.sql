@@ -237,6 +237,17 @@ SELECT create_hypertable('broker_trading_detail', 'date', if_not_exists => TRUE)
 CREATE INDEX IF NOT EXISTS idx_broker_detail_stock_date
   ON broker_trading_detail (stock_id, date DESC);
 
+-- ── broker_group_tags 表（券商分點群組標記，如作手/隔日沖）──
+-- 標記為人工整理，非演算法分類結果。broker_name 需與 broker_trading.broker_name 原始字串完全一致
+-- （含代號前綴與全形 padding，見 crawlers/quote/broker.py 的 parse_bsr_csv）。
+-- 未內建種子資料：目前資料集中尚未核實實際分點名稱對應的隔日沖/作手標籤，避免造假；
+-- 待實際比對追蹤股清單的分點名稱後，由管理者手動 INSERT。
+CREATE TABLE IF NOT EXISTS broker_group_tags (
+  broker_name VARCHAR(60)  PRIMARY KEY,
+  tag         VARCHAR(30)  NOT NULL,
+  created_at  TIMESTAMPTZ  NOT NULL DEFAULT now()
+);
+
 -- ── 基本面：月營收 / 財報 / 股利 / 估值 / 大戶 / 除權息 ──
 CREATE TABLE IF NOT EXISTS monthly_revenue (
   stock_id VARCHAR(10) NOT NULL, year_month VARCHAR(6) NOT NULL,

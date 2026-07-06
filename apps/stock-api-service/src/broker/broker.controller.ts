@@ -12,6 +12,10 @@ import {
   BrokerDetailResponseDto,
   BrokerProfileQueryDto,
   BrokerProfileResponseDto,
+  BrokerStreakQueryDto,
+  BrokerStreakResponseDto,
+  BrokerConcentrationQueryDto,
+  BrokerConcentrationResponseDto,
 } from './dto/broker.dto';
 
 @ApiTags('券商分點')
@@ -70,5 +74,25 @@ export class BrokerController {
   @ApiResponse({ status: 200, type: BrokerDetailResponseDto })
   getDetail(@Query() query: BrokerDetailQueryDto): Promise<BrokerDetailResponseDto> {
     return this.service.getDetail(query.stockId, query.brokerName, query.date);
+  }
+
+  @Get('streak')
+  @ApiOperation({
+    summary: '分點連續買賣超天數',
+    description: '指定股票、指定分點目前連續買超或賣超的天數。',
+  })
+  @ApiResponse({ status: 200, type: BrokerStreakResponseDto })
+  getStreak(@Query() query: BrokerStreakQueryDto): Promise<BrokerStreakResponseDto> {
+    return this.service.getStreak(query.stockId, query.brokerName);
+  }
+
+  @Get('concentration')
+  @ApiOperation({
+    summary: '分點集中度',
+    description: '指定股票前 N 大分點買賣量佔全部分點買賣量的比例。',
+  })
+  @ApiResponse({ status: 200, type: BrokerConcentrationResponseDto })
+  getConcentration(@Query() query: BrokerConcentrationQueryDto): Promise<BrokerConcentrationResponseDto> {
+    return this.service.getConcentration(query.stockId, query.date, query.topN ?? 5);
   }
 }

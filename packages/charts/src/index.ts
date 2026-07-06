@@ -9,3 +9,4 @@ export { default as InstitutionalChart } from './components/InstitutionalChart.v
 export { default as MarginChart } from './components/MarginChart.vue'
 export { default as IndexLineChart } from './components/IndexLineChart.vue'
 export { default as HeatmapChart } from './components/HeatmapChart.vue'
+export { default as PieChart } from './components/PieChart.vue'

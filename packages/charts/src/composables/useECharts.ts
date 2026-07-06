@@ -1,7 +1,7 @@
 import { ref, shallowRef, onMounted, onUnmounted, type Ref, type ShallowRef } from 'vue'
 import * as echarts from 'echarts/core'
 import {
-  BarChart, LineChart, CandlestickChart, HeatmapChart, TreemapChart,
+  BarChart, LineChart, CandlestickChart, HeatmapChart, TreemapChart, PieChart,
 } from 'echarts/charts'
 import {
   GridComponent, TooltipComponent, LegendComponent,
@@ -12,7 +12,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import type { ECOption } from '../types'
 
 echarts.use([
-  BarChart, LineChart, CandlestickChart, HeatmapChart, TreemapChart,
+  BarChart, LineChart, CandlestickChart, HeatmapChart, TreemapChart, PieChart,
   GridComponent, TooltipComponent, LegendComponent,
   DataZoomComponent, MarkLineComponent, MarkPointComponent,
   VisualMapComponent,

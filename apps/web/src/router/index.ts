@@ -63,6 +63,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/Watchlist/index.vue'),
         meta: { title: '自選股', requiresAuth: true },
       },
+      {
+        path: 'alerts',
+        name: 'alerts',
+        component: () => import('@/views/Alerts/index.vue'),
+        meta: { title: '價格警示', requiresAuth: true },
+      },
     ],
   },
   {

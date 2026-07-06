@@ -8,6 +8,8 @@ import { ValuationEntity } from '@/common/database/entities/valuation.entity';
 import { ShareholderDispersionEntity } from '@/common/database/entities/shareholder-dispersion.entity';
 import { DailyQuoteEntity } from '@/common/database/entities/daily-quote.entity';
 import { ETFHoldingEntity } from '@/common/database/entities/etf-holding.entity';
+import { ETFInfoEntity } from '@/common/database/entities/etf-info.entity';
+import { StockEntity } from '@/common/database/entities/stock.entity';
 
 @Injectable()
 export class FundamentalsService {
@@ -19,6 +21,7 @@ export class FundamentalsService {
     @InjectRepository(ShareholderDispersionEntity) private dispRepo: Repository<ShareholderDispersionEntity>,
     @InjectRepository(DailyQuoteEntity) private quoteRepo: Repository<DailyQuoteEntity>,
     @InjectRepository(ETFHoldingEntity) private etfRepo: Repository<ETFHoldingEntity>,
+    @InjectRepository(ETFInfoEntity) private etfInfoRepo: Repository<ETFInfoEntity>,
   ) {}
 
   // 台股 ETF 代號以 00 開頭
@@ -35,9 +38,29 @@ export class FundamentalsService {
       await this.crawlEtfOnDemand(stockId);
       rows = await this.etfRepo.find({ where: { etfId: stockId }, order: { weight: 'DESC' } });
     }
+
+    // 行業比重：成分股的 sector 聚合
+    const indRaw = await this.etfRepo
+      .createQueryBuilder('e')
+      .leftJoin(StockEntity, 's', 's.id = e.stockId')
+      .select('s.sector', 'sector')
+      .addSelect('SUM(e.weight)', 'weight')
+      .where('e.etfId = :id', { id: stockId })
+      .groupBy('s.sector')
+      .orderBy('SUM(e.weight)', 'DESC')
+      .getRawMany<{ sector: string | null; weight: string }>();
+    const industries = indRaw.map((r) => ({
+      sector: r.sector ? r.sector.replace('類指數', '') : '其他',
+      weight: Math.round(Number(r.weight) * 100) / 100,
+    }));
+
+    const info = await this.etfInfoRepo.findOne({ where: { etfId: stockId } });
+
     return {
       isEtf: true,
       updatedDate: rows[0]?.updatedDate ? String(rows[0].updatedDate) : null,
+      info: info?.items ?? [],
+      industries,
       holdings: rows.map((r) => ({
         stockId: r.stockId,
         stockName: r.stockName,
@@ -116,14 +139,53 @@ export class FundamentalsService {
 
   async getDividends(stockId: string) {
     const rows = await this.divRepo.find({
-      where: { stockId }, order: { dividendYear: 'DESC' }, take: 12,
+      where: { stockId }, order: { dividendYear: 'DESC', period: 'DESC' }, take: 48,
     });
-    return rows.map((r) => ({
-      year: r.dividendYear,
-      period: r.period,
-      cash: r.cashDividend != null ? Number(r.cashDividend) : 0,
-      stock: r.stockDividend != null ? Number(r.stockDividend) : 0,
-    }));
+
+    // 載入收盤序列以判斷填息
+    const closesRaw = await this.quoteRepo
+      .createQueryBuilder('q')
+      .select(`TO_CHAR(q.date, 'YYYY-MM-DD')`, 'date')
+      .addSelect('q.close', 'close')
+      .where('q.stockId = :id', { id: stockId })
+      .orderBy('q.date', 'ASC')
+      .getRawMany<{ date: string; close: string }>();
+    const closes = closesRaw.map((c) => ({ date: c.date, close: Number(c.close) }));
+
+    return rows.map((r) => {
+      const exDate = r.exDividendDate ? String(r.exDividendDate).slice(0, 10) : null;
+      const fill = exDate ? this.calcFill(closes, exDate) : null;
+      return {
+        year: r.dividendYear,
+        period: r.period,
+        cash: r.cashDividend != null ? Number(r.cashDividend) : 0,
+        stock: r.stockDividend != null ? Number(r.stockDividend) : 0,
+        exDate,
+        refPrice: fill?.refPrice ?? null,
+        filled: fill?.filled ?? null,
+        fillDays: fill?.fillDays ?? null,
+        gapPct: fill?.gapPct ?? null,
+      };
+    });
+  }
+
+  // 填息：除息後收盤漲回除息前收盤即為填息
+  private calcFill(closes: { date: string; close: number }[], exDate: string) {
+    const exIdx = closes.findIndex((c) => c.date >= exDate);
+    if (exIdx <= 0) return null;
+    const refPrice = Math.round(closes[exIdx - 1]!.close * 100) / 100;
+    for (let i = exIdx; i < closes.length; i++) {
+      if (closes[i]!.close >= refPrice) {
+        return { refPrice, filled: true, fillDays: i - exIdx + 1, gapPct: null };
+      }
+    }
+    const last = closes[closes.length - 1]?.close ?? refPrice;
+    return {
+      refPrice,
+      filled: false,
+      fillDays: null,
+      gapPct: Math.round(((last - refPrice) / refPrice) * 10000) / 100,
+    };
   }
 
   async getValuation(stockId: string) {

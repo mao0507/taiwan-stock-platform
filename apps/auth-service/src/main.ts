@@ -35,6 +35,7 @@ async function bootstrap() {
       .addTag('Google OAuth', 'Google 第三方登入')
       .addTag('使用者', '個人資料管理')
       .addTag('自選股', '自選股 CRUD')
+      .addTag('價格警示', '價格/成交量警示 CRUD')
       .addTag('系統', '健康檢查')
       .build();
 

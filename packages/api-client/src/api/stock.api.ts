@@ -4,7 +4,9 @@ import type {
   Institutional, InstitutionalParams, InstitutionalRankingItem,
   Margin, MarginParams, MarginRankingItem, HighRatioItem,
   BrokerRanking, BrokerOverview, BrokerLeaderboard, BrokerDetail, BrokerProfile,
+  BrokerStreak, BrokerConcentration,
   RevenueItem, FinancialItem, DividendItem, Valuation, HolderItem, ExDividendItem, EtfHoldings,
+  StockScore, BacktestParams, BacktestResult,
   ContinuousItem, NewsItem, NewsParams, MopsParams,
   ScreenerFilter, ScreenerResponse, PaginatedResponse, Market,
 } from '@taiwan-stock/types'
@@ -124,6 +126,14 @@ export const stockApi = {
     const { data } = await stockApiClient.get(`/api/stocks/${id}/etf-holdings`, { timeout: 30_000 })
     return data
   },
+  async getScore(id: string): Promise<StockScore> {
+    const { data } = await stockApiClient.get(`/api/stocks/${id}/score`)
+    return data
+  },
+  async runBacktest(params: BacktestParams): Promise<BacktestResult> {
+    const { data } = await stockApiClient.get('/api/backtest', { params })
+    return data
+  },
   async getExDividendCalendar(from: string, to: string): Promise<ExDividendItem[]> {
     const { data } = await stockApiClient.get('/api/calendar/ex-dividend', { params: { from, to } })
     return data
@@ -143,6 +153,18 @@ export const stockApi = {
 
   async getBrokerProfile(params: { brokerName: string }): Promise<BrokerProfile> {
     const { data } = await stockApiClient.get('/api/broker/profile', { params })
+    return data
+  },
+
+  async getBrokerStreak(params: { stockId: string; brokerName: string }): Promise<BrokerStreak> {
+    const { data } = await stockApiClient.get('/api/broker/streak', { params })
+    return data
+  },
+
+  async getBrokerConcentration(params: {
+    stockId: string; date?: string; topN?: number
+  }): Promise<BrokerConcentration> {
+    const { data } = await stockApiClient.get('/api/broker/concentration', { params })
     return data
   },
 

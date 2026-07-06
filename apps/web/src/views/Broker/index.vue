@@ -81,7 +81,10 @@ function fmtBroker(name: string): string {
                 @click="$router.push({ name: 'broker-profile', params: { name: b.brokerName } })"
               >
                 <td class="w-6 py-1.5 text-center text-xs text-gray-400">{{ i + 1 }}</td>
-                <td class="py-1.5 text-gray-700 hover:text-up">{{ fmtBroker(b.brokerName) }}</td>
+                <td class="py-1.5 text-gray-700 hover:text-up">
+                  {{ fmtBroker(b.brokerName) }}
+                  <span v-if="b.tag" class="ml-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-600">{{ b.tag }}</span>
+                </td>
                 <td class="py-1.5 text-center text-xs text-gray-400">{{ b.stockCount }}檔</td>
                 <td class="py-1.5 text-right font-mono text-up">{{ fmtShares(b.net) }}</td>
               </tr>
@@ -99,7 +102,10 @@ function fmtBroker(name: string): string {
                 @click="$router.push({ name: 'broker-profile', params: { name: b.brokerName } })"
               >
                 <td class="w-6 py-1.5 text-center text-xs text-gray-400">{{ i + 1 }}</td>
-                <td class="py-1.5 text-gray-700 hover:text-up">{{ fmtBroker(b.brokerName) }}</td>
+                <td class="py-1.5 text-gray-700 hover:text-up">
+                  {{ fmtBroker(b.brokerName) }}
+                  <span v-if="b.tag" class="ml-1 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-600">{{ b.tag }}</span>
+                </td>
                 <td class="py-1.5 text-center text-xs text-gray-400">{{ b.stockCount }}檔</td>
                 <td class="py-1.5 text-right font-mono text-down">{{ fmtShares(b.net) }}</td>
               </tr>

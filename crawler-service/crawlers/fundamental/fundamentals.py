@@ -125,6 +125,10 @@ class DividendCrawler(BaseCrawler):
             period = str(r.get("期別", "1")).strip() or "1"
             if not sid.isdigit() or not dyear:
                 continue
+            # 來源偶有異常股利年度欄位（如 "1911"、"1144114"），非合理民國年（90~150）即捨棄
+            if not dyear.isdigit() or not (90 <= int(dyear) <= 150):
+                logger.warning(f"[{self.crawler_name}] {sid} 股利年度異常 dividend_year={dyear!r}，捨棄該筆")
+                continue
             cash = (_num(r.get("股東配發-盈餘分配之現金股利(元/股)")) or 0) + \
                    (_num(r.get("股東配發-法定盈餘公積發放之現金(元/股)")) or 0) + \
                    (_num(r.get("股東配發-資本公積發放之現金(元/股)")) or 0)
@@ -134,6 +138,7 @@ class DividendCrawler(BaseCrawler):
             dedup[(sid, dyear, period)] = {
                 "stock_id": sid, "dividend_year": dyear, "period": period,
                 "cash_dividend": round(cash, 4), "stock_dividend": round(stock, 4),
+                "ex_dividend_date": None,
             }
         count = await DataWriter.write_dividends(list(dedup.values()))
         logger.info(f"[{self.crawler_name}] {count} 筆股利")

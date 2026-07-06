@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { BrokerTradingEntity } from '@/common/database/entities/broker-trading.entity';
 import { BrokerTradingDetailEntity } from '@/common/database/entities/broker-trading-detail.entity';
+import { BrokerGroupTagEntity } from '@/common/database/entities/broker-group-tag.entity';
 import { StockEntity } from '@/common/database/entities/stock.entity';
 import {
   BrokerItemDto,
@@ -13,6 +14,8 @@ import {
   BrokerLeaderItemDto,
   BrokerDetailResponseDto,
   BrokerProfileResponseDto,
+  BrokerStreakResponseDto,
+  BrokerConcentrationResponseDto,
 } from './dto/broker.dto';
 
 const OVERVIEW_TOP = 3;
@@ -24,9 +27,17 @@ export class BrokerService {
     private brokerRepo: Repository<BrokerTradingEntity>,
     @InjectRepository(BrokerTradingDetailEntity)
     private detailRepo: Repository<BrokerTradingDetailEntity>,
+    @InjectRepository(BrokerGroupTagEntity)
+    private tagRepo: Repository<BrokerGroupTagEntity>,
     @InjectRepository(StockEntity)
     private stockRepo: Repository<StockEntity>,
   ) {}
+
+  private async getTagMap(brokerNames: string[]): Promise<Map<string, string>> {
+    if (brokerNames.length === 0) return new Map();
+    const rows = await this.tagRepo.find({ where: brokerNames.map((brokerName) => ({ brokerName })) });
+    return new Map(rows.map((r) => [r.brokerName, r.tag]));
+  }
 
   private async getGlobalLatestDate(): Promise<string | null> {
     const r = await this.brokerRepo
@@ -71,12 +82,21 @@ export class BrokerService {
       byStock.set(r.stockId, acc);
     }
 
-    const result: BrokerOverviewRowDto[] = [...byStock.values()].map((acc) => ({
+    const rowsPreTag: BrokerOverviewRowDto[] = [...byStock.values()].map((acc) => ({
       stockId: acc.stockId,
       stockName: acc.stockName,
       brokerCount: acc.brokerCount,
       topBuy: acc.buys.sort((a, b) => b.net - a.net).slice(0, OVERVIEW_TOP),
       topSell: acc.sells.sort((a, b) => a.net - b.net).slice(0, OVERVIEW_TOP),
+    }));
+
+    const allNames = rowsPreTag.flatMap((r) => [...r.topBuy, ...r.topSell].map((i) => i.brokerName));
+    const tagMap = await this.getTagMap([...new Set(allNames)]);
+    const withTag = (item: BrokerLeaderItemDto) => ({ ...item, tag: tagMap.get(item.brokerName) ?? null });
+    const result: BrokerOverviewRowDto[] = rowsPreTag.map((r) => ({
+      ...r,
+      topBuy: r.topBuy.map(withTag),
+      topSell: r.topSell.map(withTag),
     }));
 
     result.sort((a, b) => (b.topBuy[0]?.net ?? 0) - (a.topBuy[0]?.net ?? 0));
@@ -99,10 +119,12 @@ export class BrokerService {
       .groupBy('b.brokerName')
       .getRawMany<{ brokerName: string; net: string; stockCount: string }>();
 
+    const tagMap = await this.getTagMap(rows.map((r) => r.brokerName));
     const mapped = rows.map((r) => ({
       brokerName: r.brokerName,
       net: Number(r.net),
       stockCount: Number(r.stockCount),
+      tag: tagMap.get(r.brokerName) ?? null,
     }));
 
     return {
@@ -155,8 +177,11 @@ export class BrokerService {
       .limit(30)
       .getRawMany<{ date: string; net: string }>();
 
+    const tagMap = await this.getTagMap([brokerName]);
+
     return {
       brokerName,
+      tag: tagMap.get(brokerName) ?? null,
       date,
       buys: stocks.filter((s) => s.net > 0).sort((a, b) => b.net - a.net),
       sells: stocks.filter((s) => s.net < 0).sort((a, b) => a.net - b.net),
@@ -262,12 +287,73 @@ export class BrokerService {
       base().orderBy('b.net', 'ASC').getRawMany<RawBroker>(),
     ]);
 
+    const tagMap = await this.getTagMap([...buyRows, ...sellRows].map((r) => r.brokerName));
+    const withTag = (r: RawBroker) => ({ ...toItem(r), tag: tagMap.get(r.brokerName) ?? null });
+
     return {
       stockId,
       date: targetDate,
-      topBuy: buyRows.map(toItem).filter((r) => r.net > 0),
-      topSell: sellRows.map(toItem).filter((r) => r.net < 0),
+      topBuy: buyRows.map(withTag).filter((r) => r.net > 0),
+      topSell: sellRows.map(withTag).filter((r) => r.net < 0),
     };
+  }
+
+  // 連續買超/賣超天數：由新到舊掃描，net 正負號一致視為延續，遇 0 或變號即斷
+  async getStreak(stockId: string, brokerName: string): Promise<BrokerStreakResponseDto> {
+    const rows = await this.brokerRepo.find({
+      where: { stockId, brokerName },
+      order: { date: 'DESC' },
+      take: 60,
+    });
+
+    if (rows.length === 0) {
+      return { stockId, brokerName, currentStreak: 0, direction: 'none', streakStartDate: null };
+    }
+
+    const firstNet = Number(rows[0]!.net);
+    if (firstNet === 0) {
+      return { stockId, brokerName, currentStreak: 0, direction: 'none', streakStartDate: null };
+    }
+    const direction: 'buy' | 'sell' = firstNet > 0 ? 'buy' : 'sell';
+
+    let streak = 0;
+    let streakStartDate: string | null = null;
+    for (const row of rows) {
+      const net = Number(row.net);
+      const sameDirection = direction === 'buy' ? net > 0 : net < 0;
+      if (!sameDirection) break;
+      streak += 1;
+      streakStartDate = String(row.date);
+    }
+
+    return { stockId, brokerName, currentStreak: streak, direction, streakStartDate };
+  }
+
+  // 前 N 大分點集中度：前 N 大買賣量合計 / 全分點買賣量合計
+  async getConcentration(
+    stockId: string,
+    date: string | undefined,
+    topN: number,
+  ): Promise<BrokerConcentrationResponseDto> {
+    const targetDate = date ?? (await this.getStockLatestDate(stockId));
+    if (!targetDate) {
+      return { stockId, date: null, topN, concentrationPct: 0, totalVolume: 0 };
+    }
+
+    const rows = await this.brokerRepo
+      .createQueryBuilder('b')
+      .select(['b.brokerName AS "brokerName"', '(b.buy + b.sell) AS "volume"'])
+      .where('b.stockId = :stockId', { stockId })
+      .andWhere('b.date = :date', { date: targetDate })
+      .orderBy('(b.buy + b.sell)', 'DESC')
+      .getRawMany<{ brokerName: string; volume: string }>();
+
+    const volumes = rows.map((r) => Number(r.volume));
+    const totalVolume = volumes.reduce((s, v) => s + v, 0);
+    const topSum = volumes.slice(0, topN).reduce((s, v) => s + v, 0);
+    const concentrationPct = totalVolume > 0 ? Math.round((topSum / totalVolume) * 10000) / 100 : 0;
+
+    return { stockId, date: targetDate, topN, concentrationPct, totalVolume };
   }
 }
 

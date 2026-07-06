@@ -78,6 +78,7 @@ export interface BrokerItem {
   buy: number
   sell: number
   net: number
+  tag?: string | null
 }
 
 export interface BrokerRanking {
@@ -90,6 +91,7 @@ export interface BrokerRanking {
 export interface BrokerTop {
   brokerName: string
   net: number
+  tag?: string | null
 }
 
 export interface BrokerOverviewRow {
@@ -109,6 +111,7 @@ export interface BrokerLeaderItem {
   brokerName: string
   net: number
   stockCount: number
+  tag?: string | null
 }
 
 export interface BrokerLeaderboard {
@@ -132,10 +135,27 @@ export interface BrokerHistoryItem {
 
 export interface BrokerProfile {
   brokerName: string
+  tag?: string | null
   date: string | null
   buys: BrokerStockItem[]
   sells: BrokerStockItem[]
   history: BrokerHistoryItem[]
+}
+
+export interface BrokerStreak {
+  stockId: string
+  brokerName: string
+  currentStreak: number
+  direction: 'buy' | 'sell' | 'none'
+  streakStartDate: string | null
+}
+
+export interface BrokerConcentration {
+  stockId: string
+  date: string | null
+  topN: number
+  concentrationPct: number
+  totalVolume: number
 }
 
 export interface RevenueItem {
@@ -160,6 +180,11 @@ export interface DividendItem {
   period: string
   cash: number
   stock: number
+  exDate: string | null
+  refPrice: number | null
+  filled: boolean | null
+  fillDays: number | null
+  gapPct: number | null
 }
 
 export interface Valuation {
@@ -169,6 +194,50 @@ export interface Valuation {
   dividendYield: number | null
   ttmEps: number | null
   history: { date: string; pe: number }[]
+}
+
+export interface StockScoreBreakdownItem {
+  label: string
+  score: number
+  weight: number
+}
+
+export interface StockScore {
+  stockId: string
+  composite: number
+  grade: 'A' | 'B' | 'C' | 'D' | 'F'
+  breakdown: StockScoreBreakdownItem[]
+}
+
+export interface BacktestParams {
+  stockId: string
+  from?: string
+  to?: string
+  fastPeriod?: number
+  slowPeriod?: number
+  initialCapital?: number
+}
+
+export interface BacktestTrade {
+  entryDate: string
+  entryPrice: number
+  exitDate: string
+  exitPrice: number
+  returnPct: number
+}
+
+export interface BacktestResult {
+  stockId: string
+  from: string | null
+  to: string | null
+  fastPeriod: number
+  slowPeriod: number
+  trades: BacktestTrade[]
+  tradeCount: number
+  winRate: number
+  totalReturnPct: number
+  maxDrawdownPct: number
+  finalCapital: number
 }
 
 export interface HolderItem {
@@ -185,9 +254,16 @@ export interface EtfHolding {
   shares: number | null
 }
 
+export interface EtfIndustry {
+  sector: string
+  weight: number
+}
+
 export interface EtfHoldings {
   isEtf: boolean
   updatedDate?: string | null
+  info?: [string, string][]
+  industries?: EtfIndustry[]
   holdings: EtfHolding[]
 }
 

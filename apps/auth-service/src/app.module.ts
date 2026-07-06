@@ -5,6 +5,7 @@ import { AuthModule } from '@/auth/auth.module';
 import { GoogleOAuthModule } from '@/auth/google/google-oauth.module';
 import { UsersModule } from '@/users/users.module';
 import { WatchlistModule } from '@/watchlist/watchlist.module';
+import { AlertsModule } from '@/alerts/alerts.module';
 import { HealthController } from '@/common/health/health.controller';
 
 @Module({
@@ -15,6 +16,7 @@ import { HealthController } from '@/common/health/health.controller';
     GoogleOAuthModule,
     UsersModule,
     WatchlistModule,
+    AlertsModule,
   ],
   controllers: [HealthController],
 })

@@ -8,6 +8,9 @@ FinMind 開放 API（api.finmindtrade.com）含多年歷史，逐檔查詢。
 年月/年度存民國（與 TWSE 爬蟲一致）。
 """
 
+import re
+from datetime import date
+
 import httpx
 from loguru import logger
 
@@ -104,25 +107,49 @@ async def fetch_financials(stock_id: str, start: str) -> int:
     return await DataWriter.write_financials(records)
 
 
-async def fetch_dividends(stock_id: str, start: str) -> int:
-    rows = await _fetch("TaiwanStockDividend", stock_id, start)
-    dedup: dict[tuple, dict] = {}
+def _dividend_records(stock_id: str, rows: list[dict]) -> list[dict]:
+    """FinMind year 欄僅民國年（無季別），季配息一年多筆 → 以除息日去重，
+    同年再依除息日排序給 period（1..n），對齊 TWSE「期別」序。"""
+    parsed: list[dict] = []
     for r in rows:
         year_raw = str(r.get("year", ""))
-        # '106年' or '114年第4季'
         roc = "".join(ch for ch in year_raw.split("年")[0] if ch.isdigit())
         if not roc:
             continue
-        period = "1"
-        if "第" in year_raw and "季" in year_raw:
-            period = "".join(ch for ch in year_raw.split("第")[1].split("季")[0] if ch.isdigit()) or "1"
         cash = (r.get("CashEarningsDistribution") or 0) + (r.get("CashStatutorySurplus") or 0)
         stock = (r.get("StockEarningsDistribution") or 0) + (r.get("StockStatutorySurplus") or 0)
-        dedup[(roc, period)] = {
-            "stock_id": stock_id, "dividend_year": roc, "period": period,
+        ex = (r.get("CashExDividendTradingDate") or r.get("StockExDividendTradingDate") or "").strip()
+        ex_date = date.fromisoformat(ex) if re.match(r"^\d{4}-\d{2}-\d{2}$", ex) else None
+        parsed.append({
+            "roc": roc, "ex_date": ex_date,
             "cash_dividend": round(cash, 4), "stock_dividend": round(stock, 4),
-        }
-    return await DataWriter.write_dividends(list(dedup.values()))
+        })
+
+    # 以 (roc, ex_date) 去重（無除息日者退回單筆年配）
+    dedup: dict[tuple, dict] = {}
+    for p in parsed:
+        dedup[(p["roc"], p["ex_date"])] = p
+
+    # 同年依除息日排序 → period 1..n（None 排最後）
+    by_year: dict[str, list[dict]] = {}
+    for p in dedup.values():
+        by_year.setdefault(p["roc"], []).append(p)
+
+    records: list[dict] = []
+    for roc, items in by_year.items():
+        items.sort(key=lambda x: (x["ex_date"] is None, x["ex_date"] or date.min))
+        for i, p in enumerate(items, 1):
+            records.append({
+                "stock_id": stock_id, "dividend_year": roc, "period": str(i),
+                "cash_dividend": p["cash_dividend"], "stock_dividend": p["stock_dividend"],
+                "ex_dividend_date": p["ex_date"],
+            })
+    return records
+
+
+async def fetch_dividends(stock_id: str, start: str) -> int:
+    rows = await _fetch("TaiwanStockDividend", stock_id, start)
+    return await DataWriter.write_dividends(_dividend_records(stock_id, rows))
 
 
 def _k(v) -> int | None:
@@ -130,10 +157,51 @@ def _k(v) -> int | None:
     return int(v / 1000) if v is not None else None
 
 
+def _selfcheck() -> None:
+    # 00878 季配：同民國年多筆 → period 依除息日 1..n
+    rows = [
+        {"year": "110", "CashExDividendTradingDate": "2021-08-17", "CashEarningsDistribution": 0.30},
+        {"year": "110", "CashExDividendTradingDate": "2021-02-25", "CashEarningsDistribution": 0.15},
+        {"year": "110", "CashExDividendTradingDate": "2021-05-18", "CashEarningsDistribution": 0.25},
+        {"year": "110年", "CashExDividendTradingDate": "2021-11-16", "CashEarningsDistribution": 0.28},
+        {"year": "109", "CashExDividendTradingDate": "2020-11-17", "CashEarningsDistribution": 0.05},
+    ]
+    recs = _dividend_records("00878", rows)
+    y110 = sorted((r for r in recs if r["dividend_year"] == "110"), key=lambda r: r["period"])
+    assert [r["period"] for r in y110] == ["1", "2", "3", "4"], y110
+    assert [str(r["ex_dividend_date"]) for r in y110] == [
+        "2021-02-25", "2021-05-18", "2021-08-17", "2021-11-16"], y110
+    y109 = [r for r in recs if r["dividend_year"] == "109"]
+    assert len(y109) == 1 and y109[0]["period"] == "1", y109
+    print("finmind dividend self-check ok")
+
+
+async def fetch_valuation(stock_id: str, start: str) -> int:
+    """補單一股票歷史 PE/PB/殖利率（FinMind TaiwanStockPER，免費額度可用）。"""
+    rows = await _fetch("TaiwanStockPER", stock_id, start)
+    records = [{
+        "date": date.fromisoformat(r["date"]),
+        "stock_id": stock_id,
+        "pe": r.get("PER"),
+        "pb": r.get("PBR"),
+        "dividend_yield": r.get("dividend_yield"),
+    } for r in rows if r.get("date")]
+    return await DataWriter.write_valuations(records)
+
+
+# 大戶持股分級歷史（FinMind TaiwanStockHoldingSharesPer）需付費方案才能取用，
+# 免費額度會回 400「Your level is free」。TDCC opendata 官方入口本身也只提供最新一期快照、
+# 無歷史區間查詢參數。故大戶持股目前無可行的免費歷史回補管道，只能靠 ShareholderDispersionCrawler
+# 每日快照隨時間自然累積，非程式邏輯可解決的缺口。
+
+
 async def fetch_stock_history(stock_id: str, start: str = "2019-01-01") -> dict:
     """補單一股票的多年歷史。回各資料筆數。"""
     out = {}
-    for name, fn in (("revenue", fetch_revenue), ("financials", fetch_financials), ("dividends", fetch_dividends)):
+    for name, fn in (
+        ("revenue", fetch_revenue), ("financials", fetch_financials),
+        ("dividends", fetch_dividends), ("valuation", fetch_valuation),
+    ):
         try:
             out[name] = await fn(stock_id, start)
         except Exception as e:
@@ -141,3 +209,7 @@ async def fetch_stock_history(stock_id: str, start: str = "2019-01-01") -> dict:
             out[name] = 0
     logger.info(f"[FinMind] {stock_id} 歷史: {out}")
     return out
+
+
+if __name__ == "__main__":
+    _selfcheck()

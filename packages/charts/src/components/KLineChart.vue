@@ -12,11 +12,11 @@ import {
 import type { DailyQuote } from '@taiwan-stock/types'
 import { useTradingViewChart } from '../composables/useTradingViewChart'
 import { STOCK_COLORS } from '../theme/echarts-theme'
-import { calcKD, calcMACD, calcRSI, type OHLC } from '../utils/indicators'
+import { calcBollingerBands, calcKD, calcMA, calcMACD, calcRSI, type OHLC } from '../utils/indicators'
 
 type Interval = 'daily' | 'weekly' | 'monthly'
 type MAKey = 5 | 10 | 20 | 60
-type Indicator = 'none' | 'kd' | 'macd' | 'rsi'
+type Indicator = 'none' | 'kd' | 'macd' | 'rsi' | 'boll'
 
 interface Props {
   data: DailyQuote[]
@@ -47,6 +47,7 @@ const indicators: { value: Indicator; label: string }[] = [
   { value: 'kd', label: 'KD' },
   { value: 'macd', label: 'MACD' },
   { value: 'rsi', label: 'RSI' },
+  { value: 'boll', label: 'BOLL' },
 ]
 
 const { chartContainer, chart, isReady } = useTradingViewChart({ height: props.height })
@@ -73,15 +74,12 @@ const legend = computed(() => {
   }
 })
 
-function calcMA(data: DailyQuote[], period: MAKey): LineData<Time>[] {
-  return data
-    .map((d, i) => {
-      if (i < period - 1) return null
-      const slice = data.slice(i - period + 1, i + 1)
-      const avg = slice.reduce((s, r) => s + r.close, 0) / period
-      return { time: d.date as Time, value: parseFloat(avg.toFixed(2)) }
-    })
-    .filter((v): v is LineData<Time> => v !== null)
+function toOHLC(data: DailyQuote[]): OHLC[] {
+  return data.map(d => ({ date: d.date, high: d.high, low: d.low, close: d.close }))
+}
+
+function maLineData(data: DailyQuote[], period: MAKey): LineData<Time>[] {
+  return calcMA(toOHLC(data), period).map(p => ({ time: p.time as Time, value: p.value }))
 }
 
 const MA_COLORS: Record<MAKey, string> = {
@@ -99,12 +97,42 @@ let volumeSeries: any = null
 const maSeriesMap = new Map<MAKey, any>()
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let indicatorSeries: any[] = []
+// 布林通道是價格疊加層（掛在主圖 pane 0），與震盪指標（pane 1）分開管理
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let bollSeries: any[] = []
+
+function rebuildBoll(): void {
+  if (!chart.value) return
+  for (const s of bollSeries) chart.value.removeSeries(s)
+  bollSeries = []
+  if (indicator.value !== 'boll' || !props.data.length) return
+
+  const ohlc = toOHLC(props.data)
+  const { upper, mid, lower } = calcBollingerBands(ohlc)
+  const line = (color: string, dashed = false) =>
+    chart.value!.addSeries(LineSeries, {
+      color,
+      lineWidth: 1,
+      lineStyle: dashed ? 2 : 0,
+      priceLineVisible: false,
+      lastValueVisible: false,
+      crosshairMarkerVisible: false,
+    })
+  const toData = (pts: { time: string; value: number }[]) =>
+    pts.map(p => ({ time: p.time as Time, value: p.value }))
+
+  const upperS = line('#9CA3AF', true); upperS.setData(toData(upper))
+  const midS = line('#6366F1'); midS.setData(toData(mid))
+  const lowerS = line('#9CA3AF', true); lowerS.setData(toData(lower))
+  bollSeries = [upperS, midS, lowerS]
+}
 
 function rebuildIndicator(): void {
   if (!chart.value) return
   for (const s of indicatorSeries) chart.value.removeSeries(s)
   indicatorSeries = []
-  if (indicator.value === 'none' || !props.data.length) { layoutPanes(); return }
+  rebuildBoll()
+  if (indicator.value === 'none' || indicator.value === 'boll' || !props.data.length) { layoutPanes(); return }
 
   const ohlc: OHLC[] = props.data.map(d => ({ date: d.date, high: d.high, low: d.low, close: d.close }))
   const pane = 1
@@ -147,6 +175,10 @@ function initSeries(): void {
 
   for (const s of maSeriesMap.values()) chart.value.removeSeries(s)
   maSeriesMap.clear()
+  for (const s of bollSeries) chart.value.removeSeries(s)
+  bollSeries = []
+  for (const s of indicatorSeries) chart.value.removeSeries(s)
+  indicatorSeries = []
   if (candleSeries) { chart.value.removeSeries(candleSeries); candleSeries = null }
   if (volumeSeries) { chart.value.removeSeries(volumeSeries); volumeSeries = null }
 
@@ -210,7 +242,7 @@ function updateData(): void {
 
   if (props.showMA) {
     for (const [period, series] of maSeriesMap.entries()) {
-      series.setData(calcMA(props.data, period))
+      series.setData(maLineData(props.data, period))
     }
   }
 

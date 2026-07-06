@@ -81,6 +81,36 @@ export function calcMACD(
   return { dif, dea, hist }
 }
 
+/** 簡單移動平均（收盤價，預設 20 日） */
+export function calcMA(data: OHLC[], period = 20): Point[] {
+  const out: Point[] = []
+  for (let i = period - 1; i < data.length; i++) {
+    const slice = data.slice(i - period + 1, i + 1)
+    const avg = slice.reduce((s, d) => s + d.close, 0) / period
+    out.push({ time: data[i]!.date, value: round(avg) })
+  }
+  return out
+}
+
+/** 布林通道（中線=SMA，上下軌 = 中線 ± N 倍標準差，預設 20 日、2 倍標準差） */
+export function calcBollingerBands(
+  data: OHLC[], period = 20, stdDev = 2,
+): { upper: Point[]; mid: Point[]; lower: Point[] } {
+  const mid = calcMA(data, period)
+  const upper: Point[] = []
+  const lower: Point[] = []
+  for (let i = period - 1; i < data.length; i++) {
+    const slice = data.slice(i - period + 1, i + 1)
+    const avg = slice.reduce((s, d) => s + d.close, 0) / period
+    const variance = slice.reduce((s, d) => s + (d.close - avg) ** 2, 0) / period
+    const sd = Math.sqrt(variance)
+    const time = data[i]!.date
+    upper.push({ time, value: round(avg + stdDev * sd) })
+    lower.push({ time, value: round(avg - stdDev * sd) })
+  }
+  return { upper, mid, lower }
+}
+
 function ema(values: number[], period: number): number[] {
   const out: number[] = []
   const k = 2 / (period + 1)

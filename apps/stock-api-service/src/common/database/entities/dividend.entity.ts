@@ -13,4 +13,6 @@ export class DividendEntity {
   cashDividend: number | null;
   @Column({ type: 'numeric', precision: 10, scale: 4, name: 'stock_dividend', nullable: true })
   stockDividend: number | null;
+  @Column({ type: 'date', name: 'ex_dividend_date', nullable: true })
+  exDividendDate: Date | null;
 }

@@ -6,7 +6,7 @@ from sqlalchemy import (
     BigInteger, Boolean, Column, Date, DateTime,
     Enum, Integer, Numeric, String, Text, UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.sql import func
 
@@ -210,6 +210,7 @@ class DividendModel(Base):
     period = Column(String(10), primary_key=True)
     cash_dividend = Column(Numeric(10, 4))
     stock_dividend = Column(Numeric(10, 4))
+    ex_dividend_date = Column(Date)
 
 
 class ValuationModel(Base):
@@ -250,6 +251,13 @@ class ETFHoldingModel(Base):
     stock_name = Column(String(50))
     weight = Column(Numeric(6, 2))
     shares = Column(BigInteger)
+    updated_date = Column(Date)
+
+
+class ETFInfoModel(Base):
+    __tablename__ = "etf_info"
+    etf_id = Column(String(10), primary_key=True)
+    items = Column(JSONB)
     updated_date = Column(Date)
 
 

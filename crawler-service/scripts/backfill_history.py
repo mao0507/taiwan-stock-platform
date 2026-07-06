@@ -84,8 +84,11 @@ async def main() -> None:
 
     logger.info(f"回填期間：{start} ~ {end}，共 {total} 個交易日")
     logger.info("注意：此腳本約需 30~60 分鐘，請確認資料庫連線正常")
-    print("按 Enter 開始，Ctrl+C 取消...")
-    input()
+    if sys.stdin.isatty():
+        print("按 Enter 開始，Ctrl+C 取消...")
+        input()
+    else:
+        logger.info("非互動環境（如背景執行），略過確認直接開始")
 
     stats: dict[str, dict[str, int]] = {
         name: {"success": 0, "failed": 0}

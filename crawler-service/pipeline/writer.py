@@ -10,6 +10,7 @@ from db.models import (
     ShareholderDispersionModel,
     ExDividendCalendarModel,
     ETFHoldingModel,
+    ETFInfoModel,
     DailyQuoteModel,
     MarketIndexModel,
     InstitutionalTradingModel,
@@ -107,8 +108,24 @@ class DataWriter:
     async def write_dividends(records: list[dict]) -> int:
         if not records:
             return 0
+        from sqlalchemy.dialects.postgresql import insert
+        from sqlalchemy import func
+        table = DividendModel.__table__
         async with get_session() as session:
-            return await bulk_upsert(session, DividendModel, records, ["stock_id", "dividend_year", "period"])
+            stmt = insert(table).values(records)
+            stmt = stmt.on_conflict_do_update(
+                index_elements=["stock_id", "dividend_year", "period"],
+                set_={
+                    "cash_dividend": stmt.excluded["cash_dividend"],
+                    "stock_dividend": stmt.excluded["stock_dividend"],
+                    # TWSE 快照無除息日 → COALESCE 保留 FinMind 既有值
+                    "ex_dividend_date": func.coalesce(
+                        stmt.excluded["ex_dividend_date"], table.c.ex_dividend_date
+                    ),
+                },
+            )
+            result = await session.execute(stmt)
+            return result.rowcount or len(records)
 
     @staticmethod
     async def write_valuations(records: list[dict]) -> int:
@@ -145,10 +162,34 @@ class DataWriter:
         return count
 
     @staticmethod
+    async def write_etf_info(etf_id: str, items: list, updated) -> int:
+        from sqlalchemy.dialects.postgresql import insert
+        table = ETFInfoModel.__table__
+        async with get_session() as session:
+            stmt = insert(table).values(etf_id=etf_id, items=items, updated_date=updated)
+            stmt = stmt.on_conflict_do_update(
+                index_elements=["etf_id"],
+                # 用 bracket：.items 會撞到 mapping 的 items() 方法
+                set_={"items": stmt.excluded["items"], "updated_date": stmt.excluded["updated_date"]},
+            )
+            await session.execute(stmt)
+        return len(items)
+
+    @staticmethod
     async def upsert_stocks(records: list[dict]) -> int:
+        """新上市/更名用。衝突時只更新 name/market，**保留 sector 等其他欄位**
+        （避免每日行情爬蟲把 update_stock_sectors 設好的 sector 清空）。"""
         if not records:
             return 0
+        from sqlalchemy.dialects.postgresql import insert
+        table = StockModel.__table__
         async with get_session() as session:
-            count = await bulk_upsert(session, StockModel, records, ["id"])
-        logger.debug(f"[Writer] stocks: {count} records upserted")
+            stmt = insert(table).values(records)
+            stmt = stmt.on_conflict_do_update(
+                index_elements=["id"],
+                set_={"name": stmt.excluded.name, "market": stmt.excluded.market},
+            )
+            result = await session.execute(stmt)
+            count = result.rowcount or len(records)
+        logger.debug(f"[Writer] stocks: {count} upserted (sector preserved)")
         return count

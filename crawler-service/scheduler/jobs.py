@@ -15,6 +15,7 @@ from crawlers.fundamental.fundamentals import (
     MonthlyRevenueCrawler, FinancialStatementCrawler, DividendCrawler,
     ValuationCrawler, ExDividendCalendarCrawler, ShareholderDispersionCrawler,
 )
+from crawlers.fundamental.etf import refresh_all_known_etfs
 from crawlers.news.mops import MOPSNewsCrawler
 from crawlers.news.cnyes import CnyesNewsCrawler
 from crawlers.news.yahoo import YahooFinanceNewsCrawler
@@ -32,6 +33,13 @@ async def run_crawler(crawler_class: type) -> None:
         await crawler.run()
     except Exception as e:
         logger.error(f"[Scheduler] {crawler_class.__name__} error: {e}")
+
+
+async def run_etf_refresh() -> None:
+    try:
+        await refresh_all_known_etfs()
+    except Exception as e:
+        logger.error(f"[Scheduler] ETF週更 error: {e}")
 
 
 async def start_scheduler() -> AsyncIOScheduler:
@@ -67,16 +75,30 @@ async def start_scheduler() -> AsyncIOScheduler:
         args=[InstitutionalTPEXCrawler], id="institutional_tpex", name="上櫃三大法人",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
+    # 融資融券：TWSE 近期常在 17:30 尚未公布（實測需等到 20:58 後才 OK），
+    # 故排程延後至 20:30，並於 22:30 補跑一次（upsert 冪等，重複執行安全）。
     scheduler.add_job(
         run_crawler,
-        CronTrigger(hour=17, minute=30, day_of_week=WEEKDAYS, timezone=TZ),
+        CronTrigger(hour=20, minute=30, day_of_week=WEEKDAYS, timezone=TZ),
         args=[MarginTradingCrawler], id="margin_twse", name="上市融資融券",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
     scheduler.add_job(
         run_crawler,
-        CronTrigger(hour=17, minute=32, day_of_week=WEEKDAYS, timezone=TZ),
+        CronTrigger(hour=22, minute=30, day_of_week=WEEKDAYS, timezone=TZ),
+        args=[MarginTradingCrawler], id="margin_twse_retry", name="上市融資融券(補跑)",
+        misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
+    )
+    scheduler.add_job(
+        run_crawler,
+        CronTrigger(hour=20, minute=35, day_of_week=WEEKDAYS, timezone=TZ),
         args=[MarginTradingTPEXCrawler], id="margin_tpex", name="上櫃融資融券",
+        misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
+    )
+    scheduler.add_job(
+        run_crawler,
+        CronTrigger(hour=22, minute=35, day_of_week=WEEKDAYS, timezone=TZ),
+        args=[MarginTradingTPEXCrawler], id="margin_tpex_retry", name="上櫃融資融券(補跑)",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
     scheduler.add_job(
@@ -120,6 +142,11 @@ async def start_scheduler() -> AsyncIOScheduler:
     scheduler.add_job(
         run_crawler, CronTrigger(hour=21, minute=0, day_of_week="sat", timezone=TZ),
         args=[ShareholderDispersionCrawler], id="holders", name="大戶持股",
+        misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
+    )
+    scheduler.add_job(
+        run_etf_refresh, CronTrigger(hour=21, minute=30, day_of_week="sun", timezone=TZ),
+        id="etf_bulk_refresh", name="ETF成分股週更",
         misfire_grace_time=MISFIRE_GRACE, replace_existing=True,
     )
     scheduler.add_job(

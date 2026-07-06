@@ -8,6 +8,8 @@ import { InstitutionalModule } from '@/institutional/institutional.module';
 import { MarginModule } from '@/margin/margin.module';
 import { BrokerModule } from '@/broker/broker.module';
 import { FundamentalsModule } from '@/fundamentals/fundamentals.module';
+import { ScoreModule } from '@/score/score.module';
+import { BacktestModule } from '@/backtest/backtest.module';
 import { ScreenerModule } from '@/screener/screener.module';
 import { NewsModule } from '@/news/news.module';
 import { AdminModule } from '@/admin/admin.module';
@@ -24,6 +26,8 @@ import { HealthController } from '@/common/health/health.controller';
     MarginModule,
     BrokerModule,
     FundamentalsModule,
+    ScoreModule,
+    BacktestModule,
     ScreenerModule,
     NewsModule,
     AdminModule,

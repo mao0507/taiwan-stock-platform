@@ -12,16 +12,19 @@ import { ShareholderDispersionEntity } from '@/common/database/entities/sharehol
 import { ExDividendCalendarEntity } from '@/common/database/entities/ex-dividend-calendar.entity';
 import { DailyQuoteEntity } from '@/common/database/entities/daily-quote.entity';
 import { ETFHoldingEntity } from '@/common/database/entities/etf-holding.entity';
+import { ETFInfoEntity } from '@/common/database/entities/etf-info.entity';
+import { StockEntity } from '@/common/database/entities/stock.entity';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       MonthlyRevenueEntity, FinancialStatementEntity, DividendEntity,
       ValuationEntity, ShareholderDispersionEntity, ExDividendCalendarEntity,
-      DailyQuoteEntity, ETFHoldingEntity,
+      DailyQuoteEntity, ETFHoldingEntity, ETFInfoEntity, StockEntity,
     ]),
   ],
   controllers: [FundamentalsController, CalendarController],
   providers: [FundamentalsService, CalendarService],
+  exports: [FundamentalsService],
 })
 export class FundamentalsModule {}

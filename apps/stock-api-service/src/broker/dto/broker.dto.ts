@@ -81,6 +81,9 @@ export class BrokerProfileResponseDto {
   @ApiProperty({ example: '9600富邦' })
   brokerName: string;
 
+  @ApiPropertyOptional({ example: '隔日沖', nullable: true, description: '分點群組標記（人工整理，可能無標記）' })
+  tag?: string | null;
+
   @ApiProperty({ example: '2025-01-01', nullable: true })
   date: string | null;
 
@@ -106,6 +109,9 @@ export class BrokerItemDto {
 
   @ApiProperty({ example: 900000, description: '買賣超股數（buy - sell）' })
   net: number;
+
+  @ApiPropertyOptional({ example: '隔日沖', nullable: true, description: '分點群組標記（人工整理，可能無標記）' })
+  tag?: string | null;
 }
 
 export class BrokerRankingResponseDto {
@@ -128,6 +134,9 @@ export class BrokerLeaderItemDto {
 
   @ApiProperty({ example: 4000000, description: '買賣超股數' })
   net: number;
+
+  @ApiPropertyOptional({ example: '隔日沖', nullable: true, description: '分點群組標記（人工整理，可能無標記）' })
+  tag?: string | null;
 }
 
 export class BrokerOverviewRowDto {
@@ -200,4 +209,67 @@ export class BrokerDetailResponseDto {
 
   @ApiProperty({ type: [BrokerPriceLevelDto], description: '價位別明細（價格由低到高）' })
   levels: BrokerPriceLevelDto[];
+}
+
+export class BrokerStreakQueryDto {
+  @ApiProperty({ example: '2330', description: '股票代號' })
+  @IsString()
+  stockId!: string;
+
+  @ApiProperty({ example: '8900法銀巴黎', description: '券商分點名稱' })
+  @IsString()
+  brokerName!: string;
+}
+
+export class BrokerStreakResponseDto {
+  @ApiProperty({ example: '2330' })
+  stockId: string;
+
+  @ApiProperty({ example: '8900法銀巴黎' })
+  brokerName: string;
+
+  @ApiProperty({ example: 5, description: '目前連續買超或賣超天數（0 表示無連續狀態）' })
+  currentStreak: number;
+
+  @ApiProperty({ enum: ['buy', 'sell', 'none'], example: 'buy' })
+  direction: 'buy' | 'sell' | 'none';
+
+  @ApiProperty({ example: '2025-01-01', nullable: true, description: '連續狀態起始日' })
+  streakStartDate: string | null;
+}
+
+export class BrokerConcentrationQueryDto {
+  @ApiProperty({ example: '2330', description: '股票代號' })
+  @IsString()
+  stockId!: string;
+
+  @ApiPropertyOptional({ example: '2025-01-01', description: '查詢日期，預設該股最新資料日' })
+  @IsOptional()
+  @IsDateString()
+  date?: string;
+
+  @ApiPropertyOptional({ example: 5, default: 5, description: '前 N 大分點' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  topN?: number = 5;
+}
+
+export class BrokerConcentrationResponseDto {
+  @ApiProperty({ example: '2330' })
+  stockId: string;
+
+  @ApiProperty({ example: '2025-01-01', nullable: true })
+  date: string | null;
+
+  @ApiProperty({ example: 5 })
+  topN: number;
+
+  @ApiProperty({ example: 42.5, description: '前 N 大分點買賣量佔全部分點買賣量的比例(%)' })
+  concentrationPct: number;
+
+  @ApiProperty({ example: 8500000, description: '該股當日全分點買賣量合計（買+賣股數）' })
+  totalVolume: number;
 }

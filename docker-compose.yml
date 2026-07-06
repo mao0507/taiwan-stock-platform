@@ -98,6 +98,7 @@ services:
       SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-}
       INTERNAL_KEY: ${INTERNAL_KEY:-change-me-internal-key}
       INTERNAL_PORT: 8081
+      FINMIND_TOKEN: ${FINMIND_TOKEN:-}
     volumes:
       - crawler_logs:/app/logs
     depends_on:
@@ -159,10 +160,13 @@ services:
       PORT: 3001
       NODE_ENV: ${NODE_ENV:-production}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      STOCK_API_URL: http://stock-api-service:3002
     ports:
       - "3001:3001"
     depends_on:
       postgres-members:
+        condition: service_healthy
+      stock-api-service:
         condition: service_healthy
     restart: unless-stopped
     networks:
