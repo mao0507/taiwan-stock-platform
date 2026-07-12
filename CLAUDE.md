@@ -71,6 +71,10 @@ Nginx proxies all traffic and injects `X-Admin-Key` header for admin API authent
 - `stocks/` — 個股 K 線行情
 - `institutional/` — 三大法人
 - `margin/` — 融資融券
+- `broker/` — 分點（券商買賣超）
+- `fundamentals/` — 基本面（財報、ETF、行事曆 calendar.controller）
+- `score/` — 個股評分
+- `backtest/` — 回測
 - `screener/` — 選股篩選器
 - `news/` — 個股新聞
 - `admin/` — 管理後台 API（受 `AdminKeyGuard` 保護，需 `X-Admin-Key` header）
@@ -82,14 +86,16 @@ Nginx proxies all traffic and injects `X-Admin-Key` header for admin API authent
 - `auth/` — JWT + Google OAuth（Passport strategies，`/auth/login`、`/auth/google`）
 - `users/` — 用戶 CRUD
 - `watchlist/` — 自選股清單
+- `alerts/` — 到價/事件提醒
 
 ### Python Crawler Pipeline (`crawler-service/`)
 
 爬蟲資料流：`Crawler → pipeline/validator.py → pipeline/cleaner.py → pipeline/writer.py`
 
 - `crawlers/base/` — `BaseCrawler`（含 retry/backoff、crawler_logs 寫入）
-- `crawlers/quote/` — TWSE/TPEX 行情、大盤指數、三大法人、融資融券
-- `crawlers/news/` — Cnyes、MOPS 重大訊息，含去重（deduplicator）
+- `crawlers/quote/` — TWSE/TPEX 行情、大盤指數、三大法人、融資融券、分點（broker.py）、類股（sector.py）
+- `crawlers/fundamental/` — 財報（FinMind）、ETF
+- `crawlers/news/` — Cnyes、MoneyDJ、Yahoo、MOPS/TWSE 公告，含去重（deduplicator）與個股關聯抽取
 - `pipeline/redis_publisher.py` — 爬蟲完成後發布 Redis channel 通知 stock-api-service 清除快取
 - `monitor/alert.py` — 連續失敗 3 次觸發 Email/Telegram 告警
 - `scheduler/jobs.py` — APScheduler 排程（詳見 README 排程表）

@@ -21,4 +21,10 @@ export class FinancialStatementEntity {
   netIncome: number | null;
   @Column({ type: 'numeric', precision: 8, scale: 2, nullable: true })
   eps: number | null;
+  @Column({ type: 'bigint', name: 'cost_of_goods_sold', nullable: true })
+  costOfGoodsSold: number | null;
+  @Column({ type: 'bigint', name: 'op_expenses', nullable: true })
+  opExpenses: number | null;
+  @Column({ type: 'bigint', name: 'non_op_income', nullable: true })
+  nonOpIncome: number | null;
 }

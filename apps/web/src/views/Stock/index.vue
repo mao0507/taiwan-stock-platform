@@ -5,20 +5,22 @@ import { storeToRefs } from 'pinia'
 import { useStockStore } from '@/stores/stock.store'
 import { useWatchlistStore } from '@/stores/watchlist.store'
 import { useAuthStore } from '@/stores/auth.store'
-import { KLineChart, InstitutionalChart, MarginChart, PieChart } from '@taiwan-stock/charts'
+import { KLineChart, InstitutionalChart, MarginChart } from '@taiwan-stock/charts'
 import {
   DataTable, LoadingSkeleton,
   NewsFeed, AppButton, AppInput, useStaggerIn,
 } from '@taiwan-stock/ui'
 import { stockApi } from '@taiwan-stock/api-client'
+import OverviewTab from './OverviewTab.vue'
+import FundamentalTab from './FundamentalTab.vue'
 import type {
   BrokerRanking, BrokerDetail, SectorStockItem, BrokerConcentration, BrokerStreak,
-  RevenueItem, FinancialItem, DividendItem, Valuation, HolderItem, EtfHoldings, StockScore,
-  BacktestResult,
+  DividendItem, BacktestResult,
 } from '@taiwan-stock/types'
 
 type Interval = 'daily' | 'weekly' | 'monthly'
-type TabKey = 'technical' | 'fundamental' | 'institutional' | 'margin' | 'broker' | 'dividend' | 'backtest' | 'news' | 'mops'
+type TabKey = 'overview' | 'technical' | 'fundamental' | 'chips' | 'dividend' | 'backtest' | 'news' | 'mops'
+type ChipView = 'institutional' | 'margin' | 'broker'
 type InstType = 'foreign' | 'trust' | 'dealer' | 'total'
 
 const route = useRoute()
@@ -34,9 +36,27 @@ const { currentStock, quoteData, institutionalData, marginData, isLoading } = st
 const { watchlist } = storeToRefs(watchlistStore)
 const { isLoggedIn } = storeToRefs(authStore)
 
-const activeTab = ref<TabKey>('technical')
+const activeTab = ref<TabKey>('overview')
 const interval = ref<Interval>('daily')
 const instType = ref<InstType>('foreign')
+
+// 籌碼分析子頁籤
+const chipView = ref<ChipView>('institutional')
+const chipViews: { key: ChipView; label: string }[] = [
+  { key: 'institutional', label: '三大法人' },
+  { key: 'margin', label: '融資融券' },
+  { key: 'broker', label: '分點進出' },
+]
+
+// 總覽「→」導向：籌碼類鍵映射到 chips 子頁籤
+function goTab(key: string): void {
+  if (key === 'institutional' || key === 'margin' || key === 'broker') {
+    activeTab.value = 'chips'
+    chipView.value = key
+  } else {
+    activeTab.value = key as TabKey
+  }
+}
 
 const broker = ref<BrokerRanking | null>(null)
 const brokerLoading = ref(false)
@@ -56,62 +76,13 @@ async function loadBroker(): Promise<void> {
   }
 }
 
-watch(activeTab, tab => { if (tab === 'broker') void loadBroker() })
-
-// ── 基本面
-const revenue = ref<RevenueItem[]>([])
-const financials = ref<FinancialItem[]>([])
-const dividends = ref<DividendItem[]>([])
-const valuation = ref<Valuation | null>(null)
-const holders = ref<HolderItem[]>([])
-const etf = ref<EtfHoldings | null>(null)
-const score = ref<StockScore | null>(null)
-const fundLoading = ref(false)
-let fundLoadedFor = ''
-
-const isEtf = computed(() => /^00/.test(stockId.value))
-
-// 行業比重：list 全顯，pie 取前 8 + 其餘合併
-const industries = computed(() => etf.value?.industries ?? [])
-const industryPie = computed(() => {
-  const list = industries.value
-  if (list.length <= 9) return list.map(i => ({ name: i.sector, value: i.weight }))
-  const top = list.slice(0, 8)
-  const rest = list.slice(8).reduce((s, i) => s + i.weight, 0)
-  return [...top.map(i => ({ name: i.sector, value: i.weight })), { name: '其餘', value: Math.round(rest * 100) / 100 }]
+watch([activeTab, chipView], ([tab, view]) => {
+  if (tab === 'chips' && view === 'broker') void loadBroker()
 })
 
-async function loadFundamental(): Promise<void> {
-  if (fundLoadedFor === stockId.value) return
-  fundLoading.value = true
-  try {
-    if (isEtf.value) {
-      const [e, v] = await Promise.all([
-        stockApi.getEtfHoldings(stockId.value),
-        stockApi.getValuation(stockId.value),
-      ])
-      etf.value = e; valuation.value = v
-    } else {
-      etf.value = null
-      await stockApi.ensureFundamentals(stockId.value)
-      const [r, f, d, v, h, s] = await Promise.all([
-        stockApi.getRevenue(stockId.value),
-        stockApi.getFinancials(stockId.value),
-        stockApi.getDividends(stockId.value),
-        stockApi.getValuation(stockId.value),
-        stockApi.getHolders(stockId.value),
-        stockApi.getScore(stockId.value),
-      ])
-      revenue.value = r; financials.value = f; dividends.value = d
-      valuation.value = v; holders.value = h; score.value = s
-    }
-    fundLoadedFor = stockId.value
-  } finally {
-    fundLoading.value = false
-  }
-}
-
-watch(activeTab, tab => { if (tab === 'fundamental') void loadFundamental() })
+// ── 基本面內容移至 FundamentalTab；此處僅保留除權息分頁所需
+const dividends = ref<DividendItem[]>([])
+const isEtf = computed(() => /^00/.test(stockId.value))
 
 // 除權息分頁
 const divLoading = ref(false)
@@ -165,39 +136,6 @@ const btColumns = [
   { key: 'returnPct', label: '報酬率%', align: 'right' as const },
 ]
 
-const latestRev = computed(() => revenue.value[revenue.value.length - 1] ?? null)
-const latestFin = computed(() => financials.value[financials.value.length - 1] ?? null)
-const maxRevenue = computed(() => Math.max(1, ...revenue.value.map(r => r.revenue ?? 0)))
-const maxEps = computed(() => Math.max(0.01, ...financials.value.map(f => Math.abs(f.eps ?? 0))))
-const revBars = computed(() => revenue.value.slice(-24))
-const epsBars = computed(() => financials.value.slice(-12))
-const latestHolder = computed(() => holders.value[holders.value.length - 1] ?? null)
-const marginBars = computed(() => {
-  const f = latestFin.value
-  if (!f) return []
-  return [
-    { label: '毛利率', value: f.grossMargin },
-    { label: '營益率', value: f.opMargin },
-    { label: '淨利率', value: f.netMargin },
-  ]
-})
-
-function fmtRevenue(v: number | null): string {
-  if (v == null) return '—'
-  return `${(v / 1e5).toFixed(1)} 億` // 千元 → 億
-}
-function fmtYM(ym: string): string {
-  return `${ym.slice(0, 3)}/${ym.slice(3)}`
-}
-function pctStr(v: number | null | undefined): string {
-  if (v == null) return '—'
-  return `${v >= 0 ? '+' : ''}${v.toFixed(2)}%`
-}
-const PIE_PALETTE = ['#6aa9f0', '#7c6df0', '#e8893f', '#e9c84a', '#3b82f6', '#10b77a', '#e63950', '#8b5cf6', '#14b8a6', '#f472b6', '#94a3b8']
-function pieColor(i: number): string {
-  return PIE_PALETTE[i % PIE_PALETTE.length]!
-}
-
 // 分點價位別明細（點分點展開）
 const expandedBroker = ref<string | null>(null)
 const brokerDetail = ref<BrokerDetail | null>(null)
@@ -230,6 +168,23 @@ const isInWatchlist = computed(() =>
 
 // ── 報價衍生指標
 const q = computed(() => currentStock.value?.latestQuote ?? null)
+
+// 52 週高低（250 根日 K ≈ 一年；僅在日線資料更新時重算，切週/月線不覆蓋）
+const week52 = ref<{ hi: number; lo: number } | null>(null)
+watch(quoteData, data => {
+  if (interval.value !== 'daily' || !data.length) return
+  week52.value = {
+    hi: Math.max(...data.map(d => d.high)),
+    lo: Math.min(...data.map(d => d.low)),
+  }
+})
+
+const week52Pos = computed(() => {
+  const w = week52.value
+  const close = q.value?.close
+  if (!w || close == null || w.hi <= w.lo) return null
+  return Math.max(0, Math.min(100, ((close - w.lo) / (w.hi - w.lo)) * 100))
+})
 
 const amplitude = computed(() => {
   const lq = q.value
@@ -272,7 +227,7 @@ watch(stockId, () => { void loadAll() })
 async function loadAll(): Promise<void> {
   const id = stockId.value
   broker.value = null
-  if (activeTab.value === 'broker') void loadBroker()
+  if (activeTab.value === 'chips' && chipView.value === 'broker') void loadBroker()
   await Promise.all([
     stockStore.fetchStock(id),
     stockStore.fetchQuote(id, { interval: interval.value, limit: 250 }),
@@ -341,11 +296,10 @@ function fmtBroker(name: string): string {
 }
 
 const tabs: { key: TabKey; label: string }[] = [
+  { key: 'overview', label: '總覽' },
   { key: 'technical', label: '技術分析' },
+  { key: 'chips', label: '籌碼分析' },
   { key: 'fundamental', label: '基本面' },
-  { key: 'institutional', label: '法人動向' },
-  { key: 'margin', label: '融資融券' },
-  { key: 'broker', label: '分點進出' },
   { key: 'dividend', label: '除權息' },
   { key: 'backtest', label: '回測' },
   { key: 'news', label: '相關新聞' },
@@ -456,6 +410,20 @@ const tabs: { key: TabKey; label: string }[] = [
         </div>
       </div>
 
+      <!-- 52 週區間 -->
+      <div
+        v-if="week52 && week52Pos != null"
+        class="mt-3 flex items-center gap-3 border-t border-gray-100 pt-3"
+      >
+        <span class="shrink-0 text-xs text-gray-400">52週</span>
+        <span class="num shrink-0 text-xs text-down">{{ week52.lo.toFixed(2) }}</span>
+        <div class="w52-track">
+          <div class="w52-marker" :style="{ left: `${week52Pos}%` }" />
+        </div>
+        <span class="num shrink-0 text-xs text-up">{{ week52.hi.toFixed(2) }}</span>
+        <span class="num shrink-0 text-xs text-gray-400">位階 {{ week52Pos.toFixed(0) }}%</span>
+      </div>
+
       <!-- 同類股 -->
       <div
         v-if="peers.length"
@@ -481,12 +449,12 @@ const tabs: { key: TabKey; label: string }[] = [
 
     <!-- Tabs -->
     <div class="card p-0">
-      <div class="flex border-b border-gray-100">
+      <div class="tab-strip sticky top-14 z-10 flex overflow-x-auto rounded-t-xl2 border-b border-gray-100 bg-white/95 backdrop-blur">
         <button
           v-for="tab in tabs"
           :key="tab.key"
           :class="[
-            'px-4 py-3 text-sm font-medium transition-colors',
+            'shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium transition-colors',
             activeTab === tab.key
               ? 'border-b-2 border-up text-up'
               : 'text-gray-500 hover:text-gray-700',
@@ -498,6 +466,16 @@ const tabs: { key: TabKey; label: string }[] = [
       </div>
 
       <div class="p-4">
+        <!-- Tab: 總覽 -->
+        <OverviewTab
+          v-if="activeTab === 'overview'"
+          :stock-id="stockId"
+          :quote-data="quoteData"
+          :institutional-data="institutionalData"
+          :margin-data="marginData"
+          @go="goTab"
+        />
+
         <!-- Tab: 技術分析 -->
         <div
           v-if="activeTab === 'technical'"
@@ -518,178 +496,13 @@ const tabs: { key: TabKey; label: string }[] = [
         </div>
 
         <!-- Tab: 基本面 -->
-        <div v-else-if="activeTab === 'fundamental'" class="space-y-5">
-          <LoadingSkeleton v-if="fundLoading" type="table" :rows="8" />
-
-          <!-- ETF：成分股 + 權重 -->
-          <template v-else-if="isEtf">
-            <!-- 基本資料 -->
-            <div v-if="etf?.info?.length" class="fund-sec">
-              <div class="fund-hd">基本資料</div>
-              <div class="info-grid">
-                <div v-for="[k, v] in etf.info" :key="k" class="info-cell">
-                  <span class="info-k">{{ k }}</span>
-                  <a v-if="/^https?:/.test(v)" :href="v" target="_blank" rel="noopener" class="info-v info-link">{{ v }}</a>
-                  <span v-else class="info-v">{{ v }}</span>
-                </div>
-              </div>
-            </div>
-
-            <div v-if="valuation?.dividendYield != null" class="kpi-grid">
-              <div class="kpi">
-                <span class="kpi-k">現金殖利率</span>
-                <span class="kpi-v">{{ valuation.dividendYield }}</span>
-                <span class="kpi-x">%</span>
-              </div>
-            </div>
-            <!-- 行業比重 -->
-            <div v-if="industries.length" class="fund-sec">
-              <div class="fund-hd">行業比重</div>
-              <div class="ind-row">
-                <div class="ind-pie">
-                  <PieChart :data="industryPie" :height="240" />
-                </div>
-                <div class="ind-list">
-                  <div v-for="(ind, i) in industries" :key="ind.sector" class="ind-item">
-                    <span class="ind-dot" :style="{ background: pieColor(i) }" />
-                    <span class="ind-name">{{ ind.sector }}</span>
-                    <span class="ind-w num">{{ ind.weight.toFixed(2) }}%</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="fund-sec">
-              <div class="fund-hd-row">
-                <span class="fund-hd">成分股與權重</span>
-                <span class="fund-hd-side">{{ etf?.holdings.length ?? 0 }} 檔<span v-if="etf?.updatedDate"> · {{ etf.updatedDate.slice(0, 10) }}</span></span>
-              </div>
-              <div v-if="!etf?.holdings.length" class="fund-empty">無成分資料</div>
-              <table v-else class="fund-table etf-table">
-                <thead><tr><th>#</th><th>成分股</th><th>權重</th><th>權重占比</th></tr></thead>
-                <tbody>
-                  <tr v-for="(h, i) in etf.holdings" :key="h.stockId">
-                    <td class="num">{{ i + 1 }}</td>
-                    <td style="text-align:left">
-                      <router-link :to="`/stocks/${h.stockId}`" class="etf-link">{{ h.stockName }}</router-link>
-                      <span class="num" style="color:var(--muted);font-size:0.66rem;margin-left:0.35rem">{{ h.stockId }}</span>
-                    </td>
-                    <td class="num" style="font-weight:600">{{ h.weight?.toFixed(2) }}%</td>
-                    <td>
-                      <div class="etf-bar-track"><div class="etf-bar-fill" :style="{ width: `${Math.min(100, (h.weight ?? 0) / (etf.holdings[0]?.weight ?? 1) * 100)}%` }" /></div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </template>
-
-          <template v-else>
-            <!-- 財務體質評分 -->
-            <div v-if="score" class="fund-sec">
-              <div class="fund-hd">財務體質評分</div>
-              <div class="score-row">
-                <div class="score-badge" :class="`grade-${score.grade}`">{{ score.grade }}</div>
-                <div class="score-composite">{{ score.composite }}<span class="score-x">/ 100</span></div>
-                <div class="score-bars">
-                  <div v-for="b in score.breakdown" :key="b.label" class="score-bar-item">
-                    <span class="score-bar-label">{{ b.label }}</span>
-                    <div class="score-bar-track"><div class="score-bar-fill" :style="{ width: `${b.score}%` }" /></div>
-                    <span class="score-bar-value num">{{ Math.round(b.score) }}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 估值 + 最新月營收 + EPS：重點數據卡 -->
-            <div class="kpi-grid">
-              <div class="kpi">
-                <span class="kpi-k">本益比 PE</span>
-                <span class="kpi-v">{{ valuation?.pe ?? '—' }}</span>
-                <span class="kpi-x">
-                  <template v-if="valuation?.pe != null">倍</template>
-                  <template v-else-if="valuation && valuation.ttmEps != null && valuation.ttmEps <= 0">近四季EPS {{ valuation.ttmEps }} 虧損</template>
-                  <template v-else>無 EPS 資料</template>
-                </span>
-              </div>
-              <div class="kpi">
-                <span class="kpi-k">股價淨值比 PB</span>
-                <span class="kpi-v">{{ valuation?.pb ?? '—' }}</span>
-                <span class="kpi-x">倍</span>
-              </div>
-              <div class="kpi">
-                <span class="kpi-k">現金殖利率</span>
-                <span class="kpi-v">{{ valuation?.dividendYield != null ? valuation.dividendYield : '—' }}</span>
-                <span class="kpi-x">%</span>
-              </div>
-              <div class="kpi" v-if="latestFin">
-                <span class="kpi-k">EPS（{{ latestFin.period }}）</span>
-                <span class="kpi-v" :class="(latestFin.eps ?? 0) >= 0 ? 'is-up' : 'is-dn'">{{ latestFin.eps ?? '—' }}</span>
-                <span class="kpi-x">元</span>
-              </div>
-            </div>
-
-            <!-- 月營收趨勢 -->
-            <div class="fund-sec">
-              <div class="fund-hd-row">
-                <span class="fund-hd">月營收趨勢（近 {{ revBars.length }} 月，億）</span>
-                <span v-if="latestRev" class="fund-hd-side">
-                  最新 <b class="is-up">{{ fmtRevenue(latestRev.revenue) }}</b>
-                  · 年增 <b :class="(latestRev.yoyPct ?? 0) >= 0 ? 'is-up' : 'is-dn'">{{ pctStr(latestRev.yoyPct) }}</b>
-                </span>
-              </div>
-              <div v-if="!revBars.length" class="fund-empty">無營收資料</div>
-              <div v-else class="bar-chart">
-                <div v-for="r in revBars" :key="r.yearMonth" class="bc-col" :title="`${fmtYM(r.yearMonth)}: ${fmtRevenue(r.revenue)} (YoY ${pctStr(r.yoyPct)})`">
-                  <div class="bc-wrap">
-                    <div class="bc-bar" :class="(r.yoyPct ?? 0) >= 0 ? 'bc-up' : 'bc-dn'" :style="{ height: `${((r.revenue ?? 0) / maxRevenue) * 100}%` }" />
-                  </div>
-                  <span class="bc-x num">{{ r.yearMonth.slice(3) }}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- 季 EPS 趨勢 + 獲利結構 -->
-            <div class="grid gap-5 md:grid-cols-2">
-              <div class="fund-sec">
-                <div class="fund-hd">季 EPS（近 {{ epsBars.length }} 季）</div>
-                <div v-if="!epsBars.length" class="fund-empty">無財報資料</div>
-                <div v-else class="bar-chart">
-                  <div v-for="f in epsBars" :key="f.period" class="bc-col" :title="`${f.period}: EPS ${f.eps}`">
-                    <div class="bc-wrap">
-                      <div class="bc-bar" :class="(f.eps ?? 0) >= 0 ? 'bc-up' : 'bc-dn'" :style="{ height: `${(Math.abs(f.eps ?? 0) / maxEps) * 100}%` }" />
-                    </div>
-                    <span class="bc-x num">{{ f.period.slice(2) }}</span>
-                  </div>
-                </div>
-              </div>
-              <div class="fund-sec" v-if="latestFin">
-                <div class="fund-hd">獲利結構（{{ latestFin.period }}）</div>
-                <div class="margin-bars">
-                  <div class="mbar" v-for="m in marginBars" :key="m.label">
-                    <div class="mbar-top"><span>{{ m.label }}</span><span class="num" :class="(m.value ?? 0) >= 0 ? 'is-up' : 'is-dn'">{{ m.value != null ? `${m.value}%` : '—' }}</span></div>
-                    <div class="mbar-track"><div class="mbar-fill" :style="{ width: `${Math.max(0, Math.min(100, m.value ?? 0))}%` }" /></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 股利 + 大戶 -->
-            <div class="fund-sec">
-              <div class="fund-hd">大戶持股（持股 &gt;1000 張）</div>
-              <div v-if="!latestHolder" class="fund-empty">無大戶資料</div>
-              <div v-else class="holder-now">
-                <div class="holder-bar-row">
-                  <span class="holder-pct is-up">{{ latestHolder.bigHolderPct }}%</span>
-                  <div class="holder-track"><div class="holder-fill" :style="{ width: `${latestHolder.bigHolderPct ?? 0}%` }" /></div>
-                </div>
-                <span class="holder-sub">{{ latestHolder.bigHolderCount?.toLocaleString() }} 位大戶 · 總股東 {{ latestHolder.totalHolders?.toLocaleString() }} 人</span>
-              </div>
-            </div>
-
-            <p class="fund-note">※ 股利與除權息詳見「除權息」分頁。趨勢資料隨排程累積補齊。</p>
-          </template>
-        </div>
+        <FundamentalTab
+          v-else-if="activeTab === 'fundamental'"
+          :stock-id="stockId"
+          :institutional-data="institutionalData"
+          :margin-data="marginData"
+          @go="goTab"
+        />
 
         <!-- Tab: 除權息 -->
         <div v-else-if="activeTab === 'dividend'" class="space-y-4">
@@ -776,9 +589,23 @@ const tabs: { key: TabKey; label: string }[] = [
           </template>
         </div>
 
-        <!-- Tab: 法人動向 -->
+        <!-- Tab: 籌碼分析（法人 / 融資券 / 分點） -->
+        <template v-else-if="activeTab === 'chips'">
+        <div class="mb-4 flex gap-1 border-b border-gray-100">
+          <button
+            v-for="v in chipViews"
+            :key="v.key"
+            class="seg"
+            :class="chipView === v.key && 'seg-on'"
+            @click="chipView = v.key"
+          >
+            {{ v.label }}
+          </button>
+        </div>
+
+        <!-- 三大法人 -->
         <div
-          v-else-if="activeTab === 'institutional'"
+          v-if="chipView === 'institutional'"
           class="space-y-4"
         >
           <LoadingSkeleton
@@ -834,9 +661,9 @@ const tabs: { key: TabKey; label: string }[] = [
           </template>
         </div>
 
-        <!-- Tab: 融資融券 -->
+        <!-- 融資融券 -->
         <div
-          v-else-if="activeTab === 'margin'"
+          v-else-if="chipView === 'margin'"
           class="space-y-4"
         >
           <LoadingSkeleton
@@ -879,8 +706,8 @@ const tabs: { key: TabKey; label: string }[] = [
           </template>
         </div>
 
-        <!-- Tab: 分點進出 -->
-        <div v-else-if="activeTab === 'broker'">
+        <!-- 分點進出 -->
+        <div v-else>
           <div v-if="brokerLoading">
             <p class="mb-3 text-center text-xs text-gray-400">
               首次查詢需即時爬取分點資料，約需 10 秒，請稍候…
@@ -997,6 +824,7 @@ const tabs: { key: TabKey; label: string }[] = [
             </div>
           </div>
         </div>
+        </template>
 
         <!-- Tab: 相關新聞 -->
         <div v-else-if="activeTab === 'news'">
@@ -1016,55 +844,36 @@ const tabs: { key: TabKey; label: string }[] = [
 </template>
 
 <style scoped>
+/* 52 週區間條 */
+.w52-track {
+  position: relative;
+  flex: 1;
+  height: 0.4rem;
+  min-width: 80px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--dn-soft), var(--bg) 50%, var(--up-soft));
+}
+.w52-marker {
+  position: absolute;
+  top: 50%;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--sf);
+  border: 2px solid var(--txt);
+  transform: translate(-50%, -50%);
+  transition: left 0.4s ease;
+}
+
+/* 頁籤列：可橫捲、藏捲軸 */
+.tab-strip { scrollbar-width: none; }
+.tab-strip::-webkit-scrollbar { display: none; }
+
 .stat-cell {
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
 }
-
-/* 基本面 */
-.kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.6rem; }
-@media (min-width: 640px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
-.kpi { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.7rem 0.85rem; border: 1px solid var(--bd); border-radius: 10px; background: var(--sf); }
-.kpi-k { font-size: 0.7rem; color: var(--muted); }
-.kpi-v { font-family: var(--font-mono); font-size: 1.5rem; font-weight: 700; color: var(--txt); line-height: 1.1; }
-.kpi-x { font-size: 0.66rem; color: var(--muted); }
-
-.fund-sec { border: 1px solid var(--bd); border-radius: 12px; padding: 0.9rem 1rem; }
-.fund-hd { font-size: 0.8rem; font-weight: 700; color: var(--txt); margin-bottom: 0.7rem; }
-.fund-empty { font-size: 0.8rem; color: var(--muted); padding: 0.5rem 0; }
-
-.fund-hd-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 0.7rem; flex-wrap: wrap; gap: 0.5rem; }
-.fund-hd-side { font-size: 0.74rem; color: var(--muted); }
-.bar-chart { display: flex; align-items: flex-end; gap: 2px; height: 120px; }
-.bc-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
-.bc-wrap { width: 100%; height: 96px; display: flex; align-items: flex-end; }
-.bc-bar { width: 100%; min-height: 2px; border-radius: 2px 2px 0 0; transition: height 0.4s ease; }
-.bc-up { background: linear-gradient(180deg, var(--up), var(--up-soft)); }
-.bc-dn { background: linear-gradient(180deg, var(--dn), var(--dn-soft)); }
-.bc-x { font-size: 0.5rem; color: var(--muted); white-space: nowrap; }
-
-.margin-bars { display: flex; flex-direction: column; gap: 0.65rem; }
-.mbar-top { display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 0.25rem; color: #475569; }
-.mbar-track { height: 0.55rem; background: var(--bg); border-radius: 999px; overflow: hidden; }
-.mbar-fill { height: 100%; background: linear-gradient(90deg, var(--up-soft), var(--up)); border-radius: 999px; transition: width 0.4s ease; }
-
-.fund-table { width: 100%; font-size: 0.82rem; }
-.fund-table th { text-align: right; padding: 0.35rem 0.5rem; font-size: 0.7rem; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--bd); }
-.fund-table th:first-child { text-align: left; }
-.fund-table td { text-align: right; padding: 0.4rem 0.5rem; border-bottom: 1px solid #f1f5f9; }
-.fund-table td:first-child { text-align: left; color: var(--muted); }
-
-.holder-now { display: flex; flex-direction: column; gap: 0.5rem; }
-.holder-bar-row { display: flex; align-items: center; gap: 0.75rem; }
-.holder-pct { font-family: var(--font-mono); font-size: 1.7rem; font-weight: 700; }
-.holder-track { flex: 1; height: 0.6rem; background: var(--bg); border-radius: 999px; overflow: hidden; }
-.holder-fill { height: 100%; background: linear-gradient(90deg, var(--up-soft), var(--up)); border-radius: 999px; transition: width 0.4s ease; }
-.holder-sub { font-size: 0.72rem; color: var(--muted); }
-
-.fund-note { font-size: 0.72rem; color: var(--muted); }
-.is-up { color: var(--up); }
-.is-dn { color: var(--dn); }
 
 .div-table th, .div-table td { text-align: right; }
 .div-table th:first-child, .div-table td:first-child { text-align: left; }
@@ -1073,48 +882,6 @@ const tabs: { key: TabKey; label: string }[] = [
 .fill-ok { color: var(--up); background: var(--up-soft); }
 .fill-no { color: var(--dn); background: var(--dn-soft); }
 .fill-na { color: var(--muted); }
-
-.etf-table td { padding: 0.45rem 0.5rem; }
-.etf-table th:nth-child(1), .etf-table td:nth-child(1) { width: 2.5rem; text-align: center; color: var(--muted); }
-.etf-table th:nth-child(2), .etf-table td:nth-child(2) { text-align: left; }
-.etf-table th:nth-child(3), .etf-table td:nth-child(3) { text-align: right; width: 5rem; }
-.etf-table th:nth-child(4), .etf-table td:nth-child(4) { text-align: left; width: 40%; }
-.etf-link { color: var(--txt); font-weight: 600; text-decoration: none; }
-.etf-link:hover { color: var(--up); }
-
-.info-grid { display: grid; grid-template-columns: 1fr; gap: 0; }
-@media (min-width: 768px) { .info-grid { grid-template-columns: 1fr 1fr; column-gap: 1.5rem; } }
-.info-cell { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.5rem; align-items: start; padding: 0.55rem 0; border-bottom: 1px solid #f1f5f9; }
-.info-k { font-size: 0.78rem; color: var(--muted); }
-.info-v { font-size: 0.82rem; color: var(--txt); word-break: break-all; }
-.info-link { color: #2563eb; text-decoration: none; }
-.info-link:hover { text-decoration: underline; }
-
-.ind-row { display: grid; grid-template-columns: 1fr; gap: 1rem; }
-@media (min-width: 768px) { .ind-row { grid-template-columns: 1fr 1fr; align-items: center; } }
-.ind-list { display: flex; flex-direction: column; gap: 0.1rem; max-height: 240px; overflow-y: auto; }
-.ind-item { display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.2rem; border-bottom: 1px solid #f1f5f9; font-size: 0.82rem; }
-.ind-dot { width: 9px; height: 9px; border-radius: 2px; flex-shrink: 0; }
-.ind-name { color: var(--txt); }
-.ind-w { margin-left: auto; font-weight: 600; color: var(--txt); }
-.etf-bar-track { height: 0.5rem; background: var(--bg); border-radius: 999px; overflow: hidden; min-width: 80px; }
-.etf-bar-fill { height: 100%; background: linear-gradient(90deg, var(--up-soft), var(--up)); border-radius: 999px; }
-
-.score-row { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; }
-.score-badge { display: flex; align-items: center; justify-content: center; width: 2.6rem; height: 2.6rem; border-radius: 10px; font-size: 1.3rem; font-weight: 800; flex-shrink: 0; }
-.grade-A { color: var(--up); background: var(--up-soft); }
-.grade-B { color: #2563eb; background: #dbeafe; }
-.grade-C { color: #a16207; background: #fef3c7; }
-.grade-D { color: var(--dn); background: var(--dn-soft); }
-.grade-F { color: var(--dn); background: var(--dn-soft); }
-.score-composite { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 700; color: var(--txt); flex-shrink: 0; }
-.score-x { font-size: 0.75rem; color: var(--muted); font-weight: 400; }
-.score-bars { flex: 1; min-width: 220px; display: flex; flex-direction: column; gap: 0.4rem; }
-.score-bar-item { display: grid; grid-template-columns: 7.5rem 1fr 2rem; align-items: center; gap: 0.5rem; }
-.score-bar-label { font-size: 0.72rem; color: var(--muted); }
-.score-bar-track { height: 0.4rem; background: var(--bg); border-radius: 999px; overflow: hidden; }
-.score-bar-fill { height: 100%; background: linear-gradient(90deg, var(--up-soft), var(--up)); border-radius: 999px; transition: width 0.4s ease; }
-.score-bar-value { font-size: 0.74rem; font-weight: 600; color: var(--txt); text-align: right; }
 
 .bt-form { display: flex; align-items: flex-end; gap: 0.75rem; flex-wrap: wrap; margin-bottom: 0.7rem; }
 .bt-form > * { min-width: 8rem; }

@@ -27,6 +27,33 @@ FIN_MAP = {
     "PreTaxIncome": "pretax_income",
     "IncomeAfterTaxes": "net_income",
     "EPS": "eps",
+    "CostOfGoodsSold": "cost_of_goods_sold",
+    "OperatingExpenses": "op_expenses",
+    "TotalNonoperatingIncomeAndExpense": "non_op_income",
+}
+
+# FinMind 資產負債表：type 與 origin_name 雙比對（FinMind 欄位名偶有版本差異）
+BS_TYPE_MAP = {
+    "TotalAssets": "total_assets",
+    "Equity": "total_equity",
+    "TotalEquity": "total_equity",
+    "CurrentAssets": "current_assets",
+    "CurrentLiabilities": "current_liabilities",
+    "AccountsReceivableNet": "accounts_receivable",
+    "Inventories": "inventories",
+    "ContractLiabilitiesCurrent": "contract_liabilities",
+}
+BS_NAME_MAP = {
+    "資產總額": "total_assets",
+    "資產總計": "total_assets",
+    "權益總額": "total_equity",
+    "權益總計": "total_equity",
+    "流動資產合計": "current_assets",
+    "流動負債合計": "current_liabilities",
+    "應收帳款淨額": "accounts_receivable",
+    "存貨": "inventories",
+    "合約負債－流動": "contract_liabilities",
+    "合約負債-流動": "contract_liabilities",
 }
 
 
@@ -103,8 +130,40 @@ async def fetch_financials(stock_id: str, start: str) -> int:
             "pretax_income": _k(vals.get("pretax_income")),
             "net_income": _k(vals.get("net_income")),
             "eps": round(vals["eps"], 2) if vals.get("eps") is not None else None,
+            "cost_of_goods_sold": _k(vals.get("cost_of_goods_sold")),
+            "op_expenses": _k(vals.get("op_expenses")),
+            "non_op_income": _k(vals.get("non_op_income")),
         })
     return await DataWriter.write_financials(records)
+
+
+async def fetch_balance_sheet(stock_id: str, start: str) -> int:
+    """資產負債表：ROE/ROA、杜邦、週轉天數、合約負債比所需科目。"""
+    rows = await _fetch("TaiwanStockBalanceSheet", stock_id, start)
+    by_date: dict[str, dict] = {}
+    for r in rows:
+        t = str(r.get("type", ""))
+        # FinMind 每科目有絕對值列與 _per（占總資產%）列，origin_name 相同 → 只取絕對值
+        if t.endswith("_per"):
+            continue
+        col = BS_TYPE_MAP.get(t) or BS_NAME_MAP.get(str(r.get("origin_name", "")).strip())
+        if col:
+            # 同科目重複出現時保留首見值（合併報表科目唯一，防禦性處理）
+            by_date.setdefault(r["date"], {}).setdefault(col, r.get("value"))
+    records = []
+    for date_str, vals in by_date.items():
+        yq = _q_from_date(date_str)
+        if not yq:
+            continue
+        y, q = yq
+        records.append({
+            "stock_id": stock_id, "year": y, "quarter": q,
+            **{col: _k(vals.get(col)) for col in (
+                "total_assets", "total_equity", "current_assets", "current_liabilities",
+                "accounts_receivable", "inventories", "contract_liabilities",
+            )},
+        })
+    return await DataWriter.write_balance_sheets(records)
 
 
 def _dividend_records(stock_id: str, rows: list[dict]) -> list[dict]:
@@ -200,6 +259,7 @@ async def fetch_stock_history(stock_id: str, start: str = "2019-01-01") -> dict:
     out = {}
     for name, fn in (
         ("revenue", fetch_revenue), ("financials", fetch_financials),
+        ("balance_sheet", fetch_balance_sheet),
         ("dividends", fetch_dividends), ("valuation", fetch_valuation),
     ):
         try:

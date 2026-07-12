@@ -6,6 +6,7 @@ import type {
   BrokerRanking, BrokerOverview, BrokerLeaderboard, BrokerDetail, BrokerProfile,
   BrokerStreak, BrokerConcentration,
   RevenueItem, FinancialItem, DividendItem, Valuation, HolderItem, ExDividendItem, EtfHoldings,
+  FinancialMetrics,
   StockScore, BacktestParams, BacktestResult,
   ContinuousItem, NewsItem, NewsParams, MopsParams,
   ScreenerFilter, ScreenerResponse, PaginatedResponse, Market,
@@ -108,6 +109,10 @@ export const stockApi = {
   },
   async getFinancials(id: string): Promise<FinancialItem[]> {
     const { data } = await stockApiClient.get(`/api/stocks/${id}/financials`)
+    return data
+  },
+  async getMetrics(id: string): Promise<FinancialMetrics> {
+    const { data } = await stockApiClient.get(`/api/stocks/${id}/metrics`)
     return data
   },
   async getDividends(id: string): Promise<DividendItem[]> {

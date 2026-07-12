@@ -6,6 +6,7 @@ import { CalendarController } from './calendar.controller';
 import { CalendarService } from './calendar.service';
 import { MonthlyRevenueEntity } from '@/common/database/entities/monthly-revenue.entity';
 import { FinancialStatementEntity } from '@/common/database/entities/financial-statement.entity';
+import { BalanceSheetEntity } from '@/common/database/entities/balance-sheet.entity';
 import { DividendEntity } from '@/common/database/entities/dividend.entity';
 import { ValuationEntity } from '@/common/database/entities/valuation.entity';
 import { ShareholderDispersionEntity } from '@/common/database/entities/shareholder-dispersion.entity';
@@ -18,7 +19,7 @@ import { StockEntity } from '@/common/database/entities/stock.entity';
 @Module({
   imports: [
     TypeOrmModule.forFeature([
-      MonthlyRevenueEntity, FinancialStatementEntity, DividendEntity,
+      MonthlyRevenueEntity, FinancialStatementEntity, BalanceSheetEntity, DividendEntity,
       ValuationEntity, ShareholderDispersionEntity, ExDividendCalendarEntity,
       DailyQuoteEntity, ETFHoldingEntity, ETFInfoEntity, StockEntity,
     ]),

@@ -5,6 +5,7 @@ from db.models import (
     BrokerTradingDetailModel,
     MonthlyRevenueModel,
     FinancialStatementModel,
+    BalanceSheetModel,
     DividendModel,
     ValuationModel,
     ShareholderDispersionModel,
@@ -103,6 +104,13 @@ class DataWriter:
             return 0
         async with get_session() as session:
             return await bulk_upsert(session, FinancialStatementModel, records, ["stock_id", "year", "quarter"])
+
+    @staticmethod
+    async def write_balance_sheets(records: list[dict]) -> int:
+        if not records:
+            return 0
+        async with get_session() as session:
+            return await bulk_upsert(session, BalanceSheetModel, records, ["stock_id", "year", "quarter"])
 
     @staticmethod
     async def write_dividends(records: list[dict]) -> int:

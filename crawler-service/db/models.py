@@ -200,6 +200,24 @@ class FinancialStatementModel(Base):
     pretax_income = Column(BigInteger)
     net_income = Column(BigInteger)
     eps = Column(Numeric(8, 2))
+    cost_of_goods_sold = Column(BigInteger)
+    op_expenses = Column(BigInteger)
+    non_op_income = Column(BigInteger)
+
+
+class BalanceSheetModel(Base):
+    __tablename__ = "balance_sheets"
+    __table_args__ = (UniqueConstraint("stock_id", "year", "quarter", name="uq_bs"),)
+    stock_id = Column(String(10), primary_key=True)
+    year = Column(Integer, primary_key=True)
+    quarter = Column(Integer, primary_key=True)
+    total_assets = Column(BigInteger)
+    total_equity = Column(BigInteger)
+    current_assets = Column(BigInteger)
+    current_liabilities = Column(BigInteger)
+    accounts_receivable = Column(BigInteger)
+    inventories = Column(BigInteger)
+    contract_liabilities = Column(BigInteger)
 
 
 class DividendModel(Base):

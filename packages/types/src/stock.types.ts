@@ -240,6 +240,32 @@ export interface BacktestResult {
   finalCapital: number
 }
 
+export interface MetricsQuarter {
+  period: string
+  opExpenseRatio: number | null
+  nonOpToPretaxPct: number | null
+  netMargin: number | null
+  roe: number | null
+  roa: number | null
+  assetTurnover: number | null
+  equityMultiplier: number | null
+  inventoryDays: number | null
+  receivableDays: number | null
+  contractLiabToRevenuePct: number | null
+}
+
+export interface PayoutItem {
+  year: string
+  cashDividend: number
+  eps: number | null
+  payoutPct: number | null
+}
+
+export interface FinancialMetrics {
+  quarters: MetricsQuarter[]
+  payouts: PayoutItem[]
+}
+
 export interface HolderItem {
   date: string
   bigHolderPct: number | null

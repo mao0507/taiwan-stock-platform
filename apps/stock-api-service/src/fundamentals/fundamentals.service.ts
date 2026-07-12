@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { MonthlyRevenueEntity } from '@/common/database/entities/monthly-revenue.entity';
 import { FinancialStatementEntity } from '@/common/database/entities/financial-statement.entity';
+import { BalanceSheetEntity } from '@/common/database/entities/balance-sheet.entity';
 import { DividendEntity } from '@/common/database/entities/dividend.entity';
 import { ValuationEntity } from '@/common/database/entities/valuation.entity';
 import { ShareholderDispersionEntity } from '@/common/database/entities/shareholder-dispersion.entity';
@@ -16,6 +17,7 @@ export class FundamentalsService {
   constructor(
     @InjectRepository(MonthlyRevenueEntity) private revenueRepo: Repository<MonthlyRevenueEntity>,
     @InjectRepository(FinancialStatementEntity) private finRepo: Repository<FinancialStatementEntity>,
+    @InjectRepository(BalanceSheetEntity) private bsRepo: Repository<BalanceSheetEntity>,
     @InjectRepository(DividendEntity) private divRepo: Repository<DividendEntity>,
     @InjectRepository(ValuationEntity) private valRepo: Repository<ValuationEntity>,
     @InjectRepository(ShareholderDispersionEntity) private dispRepo: Repository<ShareholderDispersionEntity>,
@@ -89,7 +91,9 @@ export class FundamentalsService {
   // 歷史稀疏（如僅最新一期）時，向 crawler 即時補抓 FinMind 多年歷史
   async ensureHistory(stockId: string): Promise<void> {
     const count = await this.revenueRepo.count({ where: { stockId } });
-    if (count >= 6) return;
+    // 資產負債表為後加資料集：既有股票營收已回補但 balance_sheets 空 → 仍需補抓
+    const bsCount = await this.bsRepo.count({ where: { stockId } });
+    if (count >= 6 && bsCount > 0) return;
     const baseUrl = process.env['CRAWLER_INTERNAL_URL'];
     const key = process.env['INTERNAL_KEY'];
     if (!baseUrl || !key) return;
@@ -135,6 +139,88 @@ export class FundamentalsService {
       netMargin: pct(r.netIncome, r.revenue),
       eps: r.eps != null ? Number(r.eps) : null,
     }));
+  }
+
+  // 進階財務指標：費用率/業外/ROE/ROA/杜邦/週轉/合約負債 + 年度現金股利發放率
+  async getMetrics(stockId: string) {
+    const [finRows, bsRows] = await Promise.all([
+      this.finRepo.find({ where: { stockId }, order: { year: 'ASC', quarter: 'ASC' } }),
+      this.bsRepo.find({ where: { stockId }, order: { year: 'ASC', quarter: 'ASC' } }),
+    ]);
+    const bsByPeriod = new Map(bsRows.map((b) => [`${b.year}Q${b.quarter}`, b]));
+    const bsPrev = (i: number, key: keyof BalanceSheetEntity, cur: BalanceSheetEntity | undefined) => {
+      // 期初期末平均：前一季同科目；無前季退回當季值
+      const prev = i > 0 ? bsByPeriod.get(`${finRows[i - 1]!.year}Q${finRows[i - 1]!.quarter}`) : undefined;
+      const curV = cur?.[key] != null ? Number(cur[key]) : null;
+      const prevV = prev?.[key] != null ? Number(prev[key]) : null;
+      if (curV == null) return null;
+      return prevV != null ? (curV + prevV) / 2 : curV;
+    };
+
+    const quarters = finRows.slice(-20).map((f) => {
+      const i = finRows.indexOf(f);
+      const bs = bsByPeriod.get(`${f.year}Q${f.quarter}`);
+      const revenue = num(f.revenue);
+      const netIncome = num(f.netIncome);
+      const avgAssets = bsPrev(i, 'totalAssets', bs);
+      const avgEquity = bsPrev(i, 'totalEquity', bs);
+      const avgInv = bsPrev(i, 'inventories', bs);
+      const avgAr = bsPrev(i, 'accountsReceivable', bs);
+      const cogs = num(f.costOfGoodsSold);
+      // 單季年化：損益項 ×4 對存量項
+      const roe = netIncome != null && avgEquity ? round2((netIncome * 4 / avgEquity) * 100) : null;
+      const roa = netIncome != null && avgAssets ? round2((netIncome * 4 / avgAssets) * 100) : null;
+      const assetTurnover = revenue != null && avgAssets ? round2(revenue * 4 / avgAssets) : null;
+      const equityMultiplier = avgAssets != null && avgEquity ? round2(avgAssets / avgEquity) : null;
+      return {
+        period: `${f.year}Q${f.quarter}`,
+        opExpenseRatio: pct(f.opExpenses, f.revenue),
+        nonOpToPretaxPct: pct(f.nonOpIncome, f.pretaxIncome),
+        netMargin: pct(f.netIncome, f.revenue),
+        roe,
+        roa,
+        assetTurnover,
+        equityMultiplier,
+        inventoryDays: avgInv != null && cogs ? Math.round(avgInv * 90 / cogs) : null,
+        receivableDays: avgAr != null && revenue ? Math.round(avgAr * 90 / revenue) : null,
+        contractLiabToRevenuePct:
+          bs?.contractLiabilities != null && revenue
+            ? round2((Number(bs.contractLiabilities) / (revenue * 4)) * 100)
+            : null,
+      };
+    });
+
+    // 年度現金股利發放率 = 現金股利(所屬年度合計) / 該年度 EPS 合計
+    const divRows = await this.divRepo.find({ where: { stockId } });
+    const cashByRocYear = new Map<number, number>();
+    for (const d of divRows) {
+      const roc = Number(d.dividendYear);
+      if (!Number.isFinite(roc)) continue;
+      const cash = d.cashDividend != null ? Number(d.cashDividend) : 0;
+      cashByRocYear.set(roc, (cashByRocYear.get(roc) ?? 0) + cash);
+    }
+    const epsByYear = new Map<number, { eps: number; quarters: number }>();
+    for (const f of finRows) {
+      if (f.eps == null) continue;
+      const cur = epsByYear.get(f.year) ?? { eps: 0, quarters: 0 };
+      epsByYear.set(f.year, { eps: cur.eps + Number(f.eps), quarters: cur.quarters + 1 });
+    }
+    const payouts = [...cashByRocYear.entries()]
+      .map(([roc, cash]) => {
+        const fin = epsByYear.get(roc + 1911);
+        const eps = fin && fin.quarters === 4 ? round2(fin.eps) : null;
+        return {
+          year: String(roc),
+          cashDividend: round2(cash),
+          eps,
+          payoutPct: eps != null && eps > 0 && cash > 0 ? round2((cash / eps) * 100) : null,
+        };
+      })
+      .filter((p) => p.cashDividend > 0)
+      .sort((a, b) => b.year.localeCompare(a.year))
+      .slice(0, 10);
+
+    return { quarters, payouts };
   }
 
   async getDividends(stockId: string) {
@@ -270,6 +356,9 @@ export class FundamentalsService {
 
 function num(v: number | null): number | null {
   return v != null ? Number(v) : null;
+}
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
 }
 function pct(part: number | null, whole: number | null): number | null {
   if (part == null || whole == null || Number(whole) === 0) return null;

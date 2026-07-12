@@ -260,8 +260,18 @@ CREATE TABLE IF NOT EXISTS financial_statements (
   stock_id VARCHAR(10) NOT NULL, year INT NOT NULL, quarter INT NOT NULL,
   revenue BIGINT, gross_profit BIGINT, op_income BIGINT, pretax_income BIGINT,
   net_income BIGINT, eps NUMERIC(8,2),
+  cost_of_goods_sold BIGINT, op_expenses BIGINT, non_op_income BIGINT,
   PRIMARY KEY (stock_id, year, quarter));
 CREATE INDEX IF NOT EXISTS idx_fin_stock ON financial_statements(stock_id, year DESC, quarter DESC);
+
+-- 資產負債表（FinMind TaiwanStockBalanceSheet，千元）：ROE/ROA/杜邦/週轉/合約負債用
+CREATE TABLE IF NOT EXISTS balance_sheets (
+  stock_id VARCHAR(10) NOT NULL, year INT NOT NULL, quarter INT NOT NULL,
+  total_assets BIGINT, total_equity BIGINT,
+  current_assets BIGINT, current_liabilities BIGINT,
+  accounts_receivable BIGINT, inventories BIGINT, contract_liabilities BIGINT,
+  PRIMARY KEY (stock_id, year, quarter));
+CREATE INDEX IF NOT EXISTS idx_bs_stock ON balance_sheets(stock_id, year DESC, quarter DESC);
 
 CREATE TABLE IF NOT EXISTS dividends (
   stock_id VARCHAR(10) NOT NULL, dividend_year VARCHAR(10) NOT NULL, period VARCHAR(10) NOT NULL,

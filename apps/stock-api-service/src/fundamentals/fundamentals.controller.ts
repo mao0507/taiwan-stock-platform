@@ -28,6 +28,12 @@ export class FundamentalsController {
     return this.service.getFinancials(id, Math.min(Number(limit) || 12, 20));
   }
 
+  @Get(':id/metrics')
+  @ApiOperation({ summary: '進階財務指標', description: '費用率/業外/ROE/ROA/杜邦/週轉天數/合約負債比 + 年度現金股利發放率。' })
+  getMetrics(@Param('id') id: string) {
+    return this.service.getMetrics(id);
+  }
+
   @Get(':id/dividends')
   @ApiOperation({ summary: '歷年股利' })
   getDividends(@Param('id') id: string) {
